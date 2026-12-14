@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Heart, Send, X } from 'lucide-react';
 import { FINAL_LETTER_PARAGRAPHS } from '../data/anniversaryContent';
@@ -7,7 +7,9 @@ import {
   ANNIVERSARY_MONTH,
   AnniversaryFormState,
   buildWhatsAppUrl,
+  canAdvanceReading,
   formatWhatsAppSummary,
+  isScrolledToBottom,
 } from '../utils/anniversary';
 import { KineticHeading, MorphingStickerOrb } from './KineticTypography';
 
@@ -16,88 +18,117 @@ interface FinalLetterStageProps {
 }
 
 export function FinalLetterStage({ formState }: FinalLetterStageProps) {
+  const { paragraphRanges, totalChars } = useMemo(() => {
+    let cursor = 0;
+    const ranges = FINAL_LETTER_PARAGRAPHS.map((text, idx) => {
+      const start = cursor;
+      cursor += text.length;
+      return { idx, text, start, end: cursor };
+    });
+    return { paragraphRanges: ranges, totalChars: cursor };
+  }, []);
+
+  const isFast =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('fast') === '1';
+
+  const msPerChar = isFast ? 1 : 15;
+  const celebrationMs = isFast ? 120 : 1600;
+
   const [showCelebration, setShowCelebration] = useState(true);
-  const [visibleParagraphs, setVisibleParagraphs] = useState(0);
-  const [letterCompleted, setLetterCompleted] = useState(false);
+  const [typedChars, setTypedChars] = useState(0);
+  const [readCompleted, setReadCompleted] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const userScrolledUpRef = useRef(false);
+
+  const typingDone = !showCelebration && typedChars >= totalChars;
 
   useEffect(() => {
-    const introTimer = setTimeout(() => {
+    const introTimer = window.setTimeout(() => {
       setShowCelebration(false);
-      setVisibleParagraphs((prev) => Math.max(1, prev));
-    }, 1800);
-    return () => clearTimeout(introTimer);
-  }, []);
+    }, celebrationMs);
+    return () => window.clearTimeout(introTimer);
+  }, [celebrationMs]);
 
   useEffect(() => {
     if (showCelebration) return;
-    if (visibleParagraphs >= FINAL_LETTER_PARAGRAPHS.length) {
-      const doneTimer = setTimeout(() => setLetterCompleted(true), 400);
-      return () => clearTimeout(doneTimer);
+    const startTime = performance.now();
+    const timer = window.setInterval(() => {
+      const elapsed = performance.now() - startTime;
+      const next = Math.min(totalChars, Math.floor(elapsed / msPerChar));
+      setTypedChars(next);
+      if (next >= totalChars) {
+        window.clearInterval(timer);
+      }
+    }, 32);
+    return () => window.clearInterval(timer);
+  }, [showCelebration, msPerChar, totalChars]);
+
+  const checkBottom = useCallback(() => {
+    if (!typingDone) return;
+    const el = scrollRef.current;
+    if (!el) return;
+    if (isScrolledToBottom(el.scrollTop, el.clientHeight, el.scrollHeight, 28)) {
+      setReadCompleted(true);
     }
-    const stepTimer = setTimeout(() => {
-      setVisibleParagraphs((prev) => Math.min(FINAL_LETTER_PARAGRAPHS.length, prev + 1));
-    }, 1350);
-    return () => clearTimeout(stepTimer);
-  }, [showCelebration, visibleParagraphs]);
+  }, [typingDone]);
+
+  // Passively re-check scroll state when typing ends — NEVER auto-scrolls.
+  useEffect(() => {
+    if (!typingDone) return;
+    const id = requestAnimationFrame(checkBottom);
+    return () => cancelAnimationFrame(id);
+  }, [typingDone, checkBottom]);
 
   useEffect(() => {
-    const el = scrollRef.current;
-    if (!el || userScrolledUpRef.current) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
-  }, [visibleParagraphs, letterCompleted, showCelebration]);
+    window.addEventListener('resize', checkBottom);
+    return () => window.removeEventListener('resize', checkBottom);
+  }, [checkBottom]);
 
+  const canSendWhatsApp = canAdvanceReading(typingDone, readCompleted);
   const summaryText = formatWhatsAppSummary(formState);
   const whatsappUrl = buildWhatsAppUrl(summaryText);
 
-  const revealAllNow = () => {
-    setShowCelebration(false);
-    setVisibleParagraphs(FINAL_LETTER_PARAGRAPHS.length);
-    setLetterCompleted(true);
-  };
+  const typedPct = totalChars > 0 ? Math.min(100, Math.round((typedChars / totalChars) * 100)) : 0;
 
   return (
     <motion.div
-      layoutId="stage-card"
-      initial={{ opacity: 0, scale: 0.96, y: 12 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      transition={{ type: 'spring', stiffness: 210, damping: 26 }}
-      className="mx-auto flex h-[80dvh] max-h-[720px] w-full max-w-2xl flex-col rounded-3xl border border-[#f0abc4]/30 bg-[#121d38]/88 p-5 sm:p-7 shadow-[0_24px_64px_rgba(7,12,26,0.72)]"
+      initial={{ opacity: 0, scale: 0.97, y: 10, filter: 'blur(6px)' }}
+      animate={{ opacity: 1, scale: 1, y: 0, filter: 'blur(0px)' }}
+      exit={{ opacity: 0, scale: 1.015, y: -6, filter: 'blur(5px)' }}
+      transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+      className="mx-auto flex h-[calc(100dvh-7.5rem)] max-h-[680px] min-h-[380px] w-full max-w-2xl flex-col rounded-3xl border border-[#f0abc4]/30 bg-[#121d38]/88 p-4 sm:p-7 shadow-[0_24px_64px_rgba(7,12,26,0.72)]"
     >
-      <div className="flex shrink-0 items-center gap-4 border-b border-white/10 pb-4">
+      {/* Responsive Header: centered stack on mobile so title never squishes */}
+      <div className="flex shrink-0 flex-col items-center gap-2.5 border-b border-white/10 pb-3.5 text-center sm:flex-row sm:items-center sm:gap-4 sm:text-left">
         <MorphingStickerOrb
           src="https://htmlku.com/0/panda/terlope2.gif"
           fallbackEmoji="💌"
           alt="Surat Cinta 15 Bulan"
           size="sm"
         />
-        <div>
-          <p className="text-xs font-medium text-[#f0abc4]">
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] sm:text-xs font-medium text-[#f0abc4]">
             Surat Cinta Bulan ke-{ANNIVERSARY_MONTH} · {ANNIVERSARY_DATE_LABEL}
           </p>
           <KineticHeading
             text="Untuk Rumah Terbaikku, Zalzabila Tahir"
             highlightWords={['Rumah', 'Terbaikku,', 'Zalzabila', 'Tahir']}
-            className="font-display text-2xl sm:text-3xl font-bold text-[#f8f4fc] leading-tight"
+            className="font-display mt-0.5 text-2xl sm:text-3xl font-bold text-[#f8f4fc] leading-tight"
           />
         </div>
       </div>
 
+      {/* User-controlled scroll container — NO auto-scroll */}
       <div
         ref={scrollRef}
-        onScroll={() => {
-          const el = scrollRef.current;
-          if (!el) return;
-          const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 64;
-          userScrolledUpRef.current = !nearBottom;
-        }}
-        className="subtle-scroll my-4 min-h-[220px] flex-1 overflow-y-auto pr-2"
+        onScroll={checkBottom}
+        data-testid="letter-scroll-box"
+        className="subtle-scroll my-3.5 min-h-0 flex-1 overflow-y-auto pr-2"
       >
         {showCelebration ? (
           <motion.div
-            initial={{ opacity: 0, scale: 0.94 }}
+            initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             className="flex min-h-[220px] flex-col items-center justify-center py-8 text-center"
           >
@@ -108,24 +139,24 @@ export function FinalLetterStage({ formState }: FinalLetterStageProps) {
             >
               <Heart className="h-8 w-8 fill-current" />
             </motion.div>
-            <p className="font-display text-3xl font-bold text-[#8ab4e8]">
+            <p className="font-display text-2xl sm:text-3xl font-bold text-[#8ab4e8]">
               Happy {ANNIVERSARY_MONTH} Months Anniversary
             </p>
-            <p className="mt-2 text-base font-medium text-[#f0abc4]">
+            <p className="mt-2 text-sm sm:text-base font-medium text-[#f0abc4]">
               Zalzabila &amp; Tomy · 456 Hari Menuju Satu Atap
             </p>
           </motion.div>
         ) : (
           <div className="space-y-4 text-sm sm:text-[15.5px] leading-relaxed text-[#f3eef9]/95">
-            {FINAL_LETTER_PARAGRAPHS.slice(0, visibleParagraphs).map((para, idx) => {
-              const isHighlightBanner = para.startsWith('HAPPY 15 MONTHS');
-              const isQuote = para.startsWith('Happy 15th Monthsary');
+            {paragraphRanges.map(({ idx, text, start, end }) => {
+              if (typedChars <= start) return null;
+              const visibleCount = Math.min(text.length, typedChars - start);
+              const isTypingHere = !typingDone && typedChars >= start && typedChars < end;
+              const isHighlightBanner = text.startsWith('HAPPY 15 MONTHS');
+              const isQuote = text.startsWith('Happy 15th Monthsary');
               return (
-                <motion.p
+                <p
                   key={idx}
-                  initial={{ opacity: 0, y: 10, filter: 'blur(3px)' }}
-                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                  transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
                   className={
                     isHighlightBanner
                       ? 'font-display py-1 text-xl sm:text-2xl font-bold tracking-wide text-[#8ab4e8]'
@@ -136,14 +167,20 @@ export function FinalLetterStage({ formState }: FinalLetterStageProps) {
                       : ''
                   }
                 >
-                  {para}
-                </motion.p>
+                  {text.slice(0, visibleCount)}
+                  {isTypingHere && (
+                    <span
+                      aria-hidden="true"
+                      className="ml-0.5 inline-block h-4 w-[2px] animate-pulse bg-[#f0abc4] align-middle"
+                    />
+                  )}
+                </p>
               );
             })}
 
-            {letterCompleted && (
+            {typingDone && (
               <motion.div
-                initial={{ opacity: 0, y: 10 }}
+                initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 className="border-t border-white/10 pt-4 text-xs sm:text-sm text-[#a8c8f0]"
               >
@@ -157,29 +194,28 @@ export function FinalLetterStage({ formState }: FinalLetterStageProps) {
         )}
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
-        <span className="text-xs text-[#c3b3db]">
-          {letterCompleted
-            ? 'Semua surat 15 bulan telah selesai tertulis'
-            : `Menulis surat cinta... (${visibleParagraphs}/${FINAL_LETTER_PARAGRAPHS.length})`}
+      {/* Footer: WhatsApp CTA strictly hidden until typing finished AND user scrolled to bottom */}
+      <div className="flex shrink-0 flex-col gap-2.5 border-t border-white/10 pt-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <span className="text-center text-xs text-[#c3b3db] sm:text-left">
+          {showCelebration
+            ? 'Menyiapkan surat cinta bulan ke-15...'
+            : !typingDone
+            ? `Menulis surat cinta... ${typedPct}% (gulir sendiri untuk membaca)`
+            : !readCompleted
+            ? 'Surat selesai ditulis — gulir sampai akhir halaman surat untuk kirim ↓'
+            : 'Semua surat 15 bulan telah selesai dibaca'}
         </span>
 
-        {!letterCompleted ? (
-          <button
-            type="button"
-            onClick={revealAllNow}
-            className="min-h-[42px] rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-medium text-[#d7e7fc] transition hover:bg-white/12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0abc4]"
-          >
-            Tampilkan Seluruh Surat
-          </button>
-        ) : (
+        {canSendWhatsApp && (
           <motion.button
-            layoutId="primary-cta"
+            initial={{ opacity: 0, scale: 0.95, y: 6 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
             type="button"
             onClick={() => setPreviewOpen(true)}
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.97 }}
-            className="inline-flex min-h-[46px] items-center gap-2 rounded-full border border-[#f0abc4]/70 bg-gradient-to-r from-[#34548a] to-[#a9557b] px-6 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0abc4]"
+            className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full border border-[#f0abc4]/70 bg-gradient-to-r from-[#34548a] to-[#a9557b] px-6 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0abc4] sm:w-auto"
           >
             <Send className="h-4 w-4" />
             <span>Kirim Jawaban ke WhatsApp</span>
@@ -197,9 +233,9 @@ export function FinalLetterStage({ formState }: FinalLetterStageProps) {
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.92, y: 16 }}
+              initial={{ opacity: 0, scale: 0.94, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.92, y: 16 }}
+              exit={{ opacity: 0, scale: 0.94, y: 12 }}
               role="dialog"
               aria-modal="true"
               aria-labelledby="wa-modal-title"

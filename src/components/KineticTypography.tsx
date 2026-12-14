@@ -89,8 +89,9 @@ export function MorphingStickerOrb({
 
   return (
     <motion.div
-      layoutId="hero-orb"
-      transition={{ type: 'spring', stiffness: 260, damping: 26 }}
+      initial={{ scale: 0.9, opacity: 0 }}
+      animate={{ scale: 1, opacity: 1 }}
+      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
       className={`relative mx-auto flex shrink-0 items-center justify-center rounded-full border border-[#f0abc4]/45 bg-[#1b2a4a]/80 p-1.5 shadow-[0_10px_30px_rgba(8,14,32,0.55)] ${dims}`}
     >
       <motion.div

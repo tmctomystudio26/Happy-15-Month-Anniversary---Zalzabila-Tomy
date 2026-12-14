@@ -106,6 +106,20 @@ export function toggleWordInVow(currentWords: string[], word: string, maxWords =
   return [...currentWords, word];
 }
 
+export function isScrolledToBottom(
+  scrollTop: number,
+  clientHeight: number,
+  scrollHeight: number,
+  threshold = 24
+): boolean {
+  if (scrollHeight <= clientHeight + threshold) return true;
+  return scrollTop + clientHeight >= scrollHeight - threshold;
+}
+
+export function canAdvanceReading(typingDone: boolean, scrolledToBottom: boolean): boolean {
+  return typingDone && scrolledToBottom;
+}
+
 export function formatWhatsAppSummary(state: AnniversaryFormState): string {
   const sliderLabels: Array<{ key: string; label: string }> = [
     { key: 'loveLevel', label: 'Rasa sayang di bulan ke-15' },

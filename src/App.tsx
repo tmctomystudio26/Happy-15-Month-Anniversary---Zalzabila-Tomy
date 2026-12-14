@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { Heart, Volume2, VolumeX } from 'lucide-react';
+import { Heart } from 'lucide-react';
 import {
   ASSETS,
   SLIDER_QUESTIONS,
@@ -58,13 +58,32 @@ const STAGE_ORDER: StageKey[] = [
   'final',
 ];
 
+function forceFullscreen() {
+  if (typeof document === 'undefined') return;
+  const docEl = document.documentElement as HTMLElement & {
+    webkitRequestFullscreen?: () => Promise<void> | void;
+    msRequestFullscreen?: () => Promise<void> | void;
+  };
+  if (document.fullscreenElement) return;
+  try {
+    if (docEl.requestFullscreen) {
+      Promise.resolve(docEl.requestFullscreen({ navigationUI: 'hide' })).catch(() => {});
+    } else if (docEl.webkitRequestFullscreen) {
+      Promise.resolve(docEl.webkitRequestFullscreen()).catch(() => {});
+    } else if (docEl.msRequestFullscreen) {
+      Promise.resolve(docEl.msRequestFullscreen()).catch(() => {});
+    }
+  } catch {
+    // Ignore browsers that restrict fullscreen outside standalone/user gestures
+  }
+}
+
 export default function App() {
   const autostart =
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('autostart') === '1';
 
   const [stage, setStage] = useState<StageKey>(autostart ? 'intro' : 'opening');
-  const [muted, setMuted] = useState(false);
   const [audioStarted, setAudioStarted] = useState(false);
   const [cameraBoost, setCameraBoost] = useState(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -100,23 +119,19 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.muted = muted;
-    }
-  }, [muted]);
-
-  const startMusic = () => {
+  const startMusic = useCallback(() => {
     if (audioRef.current && !audioStarted) {
       setAudioStarted(true);
       audioRef.current.play().catch(() => {});
     }
-  };
+  }, [audioStarted]);
 
   const stageIndex = STAGE_ORDER.indexOf(stage);
   const progressPct = Math.round((stageIndex / Math.max(1, STAGE_ORDER.length - 1)) * 100);
 
   const goTo = (next: StageKey) => {
+    forceFullscreen();
+    startMusic();
     setStage(next);
   };
 
@@ -126,12 +141,11 @@ export default function App() {
         return (
           <motion.div
             key="opening"
-            layoutId="stage-card"
-            initial={{ opacity: 0, scale: 0.92 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 1.04, filter: 'blur(6px)' }}
-            transition={{ type: 'spring', stiffness: 220, damping: 24 }}
-            className="mx-auto w-full max-w-md rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/82 p-7 sm:p-9 text-center shadow-[0_24px_64px_rgba(7,12,26,0.7)]"
+            initial={{ opacity: 0, scale: 0.96, y: 10, filter: 'blur(6px)' }}
+            animate={{ opacity: 1, scale: 1, y: 0, filter: 'blur(0px)' }}
+            exit={{ opacity: 0, scale: 1.015, y: -6, filter: 'blur(5px)' }}
+            transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+            className="mx-auto w-full max-w-md rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/84 p-6 sm:p-9 text-center shadow-[0_24px_64px_rgba(7,12,26,0.7)]"
           >
             <MorphingStickerOrb fallbackEmoji="💗" alt="Sentuh Love untuk Membuka" size="lg" />
 
@@ -152,12 +166,12 @@ export default function App() {
 
             <div className="mt-7 flex flex-col items-center gap-3">
               <motion.button
-                layoutId="primary-cta"
                 type="button"
                 data-start="true"
                 onClick={() => {
+                  forceFullscreen();
                   startMusic();
-                  goTo('novel');
+                  setStage('novel');
                 }}
                 whileHover={{ scale: 1.06 }}
                 whileTap={{ scale: 0.94 }}
@@ -238,7 +252,6 @@ export default function App() {
         return (
           <CatchHeartsGame
             key="game-1"
-            muted={muted}
             initialScore={formState.games.catchScore}
             onComplete={(score) =>
               setFormState((prev) => ({
@@ -255,7 +268,6 @@ export default function App() {
         return (
           <ConstellationBridgeGame
             key="game-2"
-            muted={muted}
             initialDone={formState.games.constellationDone}
             onComplete={() =>
               setFormState((prev) => ({
@@ -272,7 +284,6 @@ export default function App() {
         return (
           <SecretCardsGame
             key="game-3"
-            muted={muted}
             initialRevealed={formState.games.revealedCards}
             initialMood={formState.games.cardMood}
             onUpdate={(revealedCards, cardMood) =>
@@ -290,7 +301,6 @@ export default function App() {
         return (
           <PromiseReactorGame
             key="game-4"
-            muted={muted}
             initialCoupon={formState.games.selectedCoupon}
             onBoostCamera={setCameraBoost}
             onSelectCoupon={(selectedCoupon) =>
@@ -308,7 +318,6 @@ export default function App() {
         return (
           <SweetVowBuilderGame
             key="game-5"
-            muted={muted}
             initialVow={formState.games.customVow}
             onSaveVow={(customVow) =>
               setFormState((prev) => ({
@@ -333,32 +342,18 @@ export default function App() {
         totalStages={STAGE_ORDER.length}
         intensityBoost={cameraBoost}
       >
-        {/* Minimal Compact Top Bar */}
+        {/* Minimal Compact Top Bar — no mute/stop button */}
         <header className="relative z-20 shrink-0 border-b border-white/10 bg-[#0d1426]/45 px-4 py-2.5 backdrop-blur-md">
           <div className="mx-auto flex max-w-3xl items-center justify-between gap-4">
             <span className="font-display text-base sm:text-lg font-semibold tracking-wide text-[#f8f4fc] whitespace-nowrap">
               {ANNIVERSARY_MONTH} Bulan · Zalzabila &amp; Tomy
             </span>
 
-            <div className="flex items-center gap-3">
-              <span className="font-mono-num text-xs text-[#c3b3db]">
-                {String(stageIndex + 1).padStart(2, '0')} / {STAGE_ORDER.length}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  if (!audioStarted) startMusic();
-                  setMuted((m) => !m);
-                }}
-                aria-label={muted ? 'Nyalakan Musik Latar' : 'Matikan Musik Latar'}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[#d7e7fc] transition hover:bg-white/12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0abc4]"
-              >
-                {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-              </button>
-            </div>
+            <span className="font-mono-num text-xs text-[#c3b3db]">
+              {String(stageIndex + 1).padStart(2, '0')} / {STAGE_ORDER.length}
+            </span>
           </div>
 
-          {/* Continuous Morphing Progress Thread */}
           <div className="mx-auto mt-2 h-[2px] max-w-3xl overflow-hidden rounded-full bg-white/10">
             <motion.div
               className="h-full bg-gradient-to-r from-[#8ab4e8] to-[#f0abc4]"
@@ -368,9 +363,11 @@ export default function App() {
           </div>
         </header>
 
-        {/* Main Continuous Stage Viewport */}
-        <main className="relative z-10 flex flex-1 items-center justify-center overflow-y-auto px-4 py-5 sm:px-6">
-          <AnimatePresence mode="popLayout">{renderStage()}</AnimatePresence>
+        {/* Scroll-safe stage container (centers short cards, scrolls tall cards cleanly without clipping) */}
+        <main className="relative z-10 flex flex-1 flex-col items-center overflow-y-auto px-3.5 py-4 sm:px-6">
+          <div className="my-auto w-full">
+            <AnimatePresence mode="wait">{renderStage()}</AnimatePresence>
+          </div>
         </main>
       </SpatialCameraRig>
     </MotionConfig>

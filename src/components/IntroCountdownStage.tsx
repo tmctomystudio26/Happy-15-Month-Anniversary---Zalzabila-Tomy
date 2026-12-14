@@ -32,12 +32,11 @@ export function IntroCountdownStage({ onNext }: IntroCountdownStageProps) {
 
   return (
     <motion.div
-      layoutId="stage-card"
-      initial={{ opacity: 0, scale: 0.94, y: 18 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.96, y: -16 }}
-      transition={{ type: 'spring', stiffness: 220, damping: 26 }}
-      className="mx-auto w-full max-w-xl rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/80 p-6 sm:p-8 text-center shadow-[0_24px_64px_rgba(7,12,26,0.65)]"
+      initial={{ opacity: 0, scale: 0.97, y: 10, filter: 'blur(6px)' }}
+      animate={{ opacity: 1, scale: 1, y: 0, filter: 'blur(0px)' }}
+      exit={{ opacity: 0, scale: 1.015, y: -6, filter: 'blur(5px)' }}
+      transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+      className="mx-auto w-full max-w-xl rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/82 p-5 sm:p-8 text-center shadow-[0_24px_64px_rgba(7,12,26,0.65)]"
     >
       <MorphingStickerOrb
         src="https://htmlku.com/0/panda/panah.gif"
@@ -86,7 +85,6 @@ export function IntroCountdownStage({ onNext }: IntroCountdownStageProps) {
 
       <div className="mt-6 flex justify-center">
         <motion.button
-          layoutId="primary-cta"
           type="button"
           onClick={onNext}
           whileHover={{ scale: 1.03 }}

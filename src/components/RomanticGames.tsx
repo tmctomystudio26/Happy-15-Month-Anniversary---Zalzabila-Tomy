@@ -19,11 +19,19 @@ import {
 import { toggleWordInVow, validateConstellationStep } from '../utils/anniversary';
 import { KineticHeading, MorphingStickerOrb } from './KineticTypography';
 
-function playSoftChime(freq = 587.33, muted = false) {
-  if (muted || typeof window === 'undefined') return;
+const STAGE_MOTION = {
+  initial: { opacity: 0, scale: 0.97, y: 10, filter: 'blur(6px)' },
+  animate: { opacity: 1, scale: 1, y: 0, filter: 'blur(0px)' },
+  exit: { opacity: 0, scale: 1.015, y: -6, filter: 'blur(5px)' },
+  transition: { duration: 0.34, ease: [0.22, 1, 0.36, 1] as const },
+};
+
+function playSoftChime(freq = 587.33) {
+  if (typeof window === 'undefined') return;
   try {
     const AudioCtx =
-      window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
     const osc = ctx.createOscillator();
@@ -46,7 +54,6 @@ function playSoftChime(freq = 587.33, muted = false) {
    GAME 1: TANGKAP RINDU & HATI (ARCADE CATCHER)
 ========================================================= */
 interface CatchHeartsGameProps {
-  muted: boolean;
   initialScore: number;
   onComplete: (score: number) => void;
   onNext: () => void;
@@ -58,11 +65,119 @@ interface FallingItem {
   y: number;
   vy: number;
   kind: 'heart' | 'gold' | 'cloud';
-  radius: number;
+  phase: number;
+}
+
+interface FloatingPop {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  life: number;
+}
+
+function drawGlowingHeart(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ctx.save();
+  const halo = ctx.createRadialGradient(x, y, 2, x, y, r * 1.9);
+  halo.addColorStop(0, 'rgba(255, 118, 178, 0.65)');
+  halo.addColorStop(1, 'rgba(255, 118, 178, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 1.9, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.translate(x, y - r * 0.15);
+  ctx.fillStyle = '#ff6aa9';
+  ctx.strokeStyle = '#ffd9ea';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(0, r * 0.72);
+  ctx.bezierCurveTo(-r * 1.25, -r * 0.08, -r * 0.78, -r * 0.98, 0, -r * 0.36);
+  ctx.bezierCurveTo(r * 0.78, -r * 0.98, r * 1.25, -r * 0.08, 0, r * 0.72);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner gloss highlight
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+  ctx.beginPath();
+  ctx.arc(-r * 0.36, -r * 0.34, r * 0.16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawGlowingStar(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ctx.save();
+  const halo = ctx.createRadialGradient(x, y, 2, x, y, r * 2.1);
+  halo.addColorStop(0, 'rgba(255, 224, 102, 0.72)');
+  halo.addColorStop(1, 'rgba(255, 224, 102, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 2.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.translate(x, y);
+  ctx.fillStyle = '#ffe46b';
+  ctx.strokeStyle = '#fff9d6';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const angle = (i * Math.PI) / 4;
+    const rad = i % 2 === 0 ? r * 0.95 : r * 0.38;
+    const px = Math.cos(angle) * rad;
+    const py = Math.sin(angle) * rad;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawBrightStormCloud(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ctx.save();
+  const halo = ctx.createRadialGradient(x, y, 2, x, y, r * 1.75);
+  halo.addColorStop(0, 'rgba(148, 197, 255, 0.42)');
+  halo.addColorStop(1, 'rgba(148, 197, 255, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 1.75, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.translate(x, y - 2);
+  // Crisp bright cloud body so it's clearly visible against the night sky
+  ctx.fillStyle = '#dbeafe';
+  ctx.strokeStyle = '#93c5fd';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(-r * 0.45, r * 0.05, r * 0.42, 0, Math.PI * 2);
+  ctx.arc(0, -r * 0.16, r * 0.52, 0, Math.PI * 2);
+  ctx.arc(r * 0.48, r * 0.06, r * 0.4, 0, Math.PI * 2);
+  ctx.roundRect(-r * 0.85, -r * 0.02, r * 1.7, r * 0.5, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  // Bright yellow mini warning bolt
+  ctx.fillStyle = '#facc15';
+  ctx.beginPath();
+  ctx.moveTo(1, r * 0.25);
+  ctx.lineTo(-4, r * 0.68);
+  ctx.lineTo(1, r * 0.68);
+  ctx.lineTo(-2, r * 1.05);
+  ctx.lineTo(6, r * 0.56);
+  ctx.lineTo(1, r * 0.56);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 }
 
 export function CatchHeartsGame({
-  muted,
   initialScore,
   onComplete,
   onNext,
@@ -75,7 +190,7 @@ export function CatchHeartsGame({
     'Gerakkan keranjang hati pakai sentuhan, mouse, atau tombol panah!'
   );
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const catcherXRef = useRef(0.5); // normalized 0..1
+  const catcherXRef = useRef(0.5);
   const scoreRef = useRef(initialScore);
   const keysRef = useRef<{ left: boolean; right: boolean }>({ left: false, right: false });
   const wonRef = useRef(initialScore >= TARGET_SCORE);
@@ -104,26 +219,34 @@ export function CatchHeartsGame({
     if (!ctx) return;
 
     const width = 340;
-    const height = 220;
+    const height = 224;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = width * dpr;
     canvas.height = height * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+    const bgStars = Array.from({ length: 24 }, (_, i) => ({
+      x: ((i * 53 + 19) % 320) + 10,
+      y: ((i * 37 + 13) % 190) + 12,
+      r: (i % 2) * 0.7 + 0.9,
+      phase: i * 0.6,
+    }));
+
     const items: FallingItem[] = [];
+    const pops: FloatingPop[] = [];
     let spawnTimer = 0;
     let lastTime = performance.now();
     let rafId = 0;
 
     const spawn = () => {
       const roll = Math.random();
-      const kind: FallingItem['kind'] = roll < 0.18 ? 'cloud' : roll < 0.35 ? 'gold' : 'heart';
+      const kind: FallingItem['kind'] = roll < 0.18 ? 'cloud' : roll < 0.36 ? 'gold' : 'heart';
       items.push({
-        x: 24 + Math.random() * (width - 48),
+        x: 26 + Math.random() * (width - 52),
         y: -16,
-        vy: 78 + Math.random() * 48,
+        vy: 74 + Math.random() * 42,
         kind,
-        radius: 13,
+        phase: Math.random() * Math.PI * 2,
       });
     };
     spawn();
@@ -133,10 +256,10 @@ export function CatchHeartsGame({
       lastTime = now;
 
       if (keysRef.current.left) {
-        catcherXRef.current = Math.max(0.1, catcherXRef.current - dt * 0.95);
+        catcherXRef.current = Math.max(0.11, catcherXRef.current - dt * 0.95);
       }
       if (keysRef.current.right) {
-        catcherXRef.current = Math.min(0.9, catcherXRef.current + dt * 0.95);
+        catcherXRef.current = Math.min(0.89, catcherXRef.current + dt * 0.95);
       }
 
       spawnTimer += dt;
@@ -147,21 +270,33 @@ export function CatchHeartsGame({
 
       ctx.clearRect(0, 0, width, height);
 
-      // Subtle starlight backdrop lines
-      ctx.fillStyle = 'rgba(13, 20, 38, 0.35)';
+      // Luminous twilight sky backdrop for high item contrast
+      const sky = ctx.createLinearGradient(0, 0, 0, height);
+      sky.addColorStop(0, '#162750');
+      sky.addColorStop(0.55, '#1d2f5d');
+      sky.addColorStop(1, '#282047');
+      ctx.fillStyle = sky;
       ctx.fillRect(0, 0, width, height);
+
+      // Soft twinkling background stars
+      for (const s of bgStars) {
+        const a = 0.22 + 0.28 * Math.sin(now * 0.003 + s.phase);
+        ctx.fillStyle = `rgba(215, 231, 252, ${a.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       const catcherX = catcherXRef.current * width;
       const catcherY = height - 24;
-      const catcherW = 64;
+      const catcherW = 68;
 
       // Update & draw falling items
       for (let i = items.length - 1; i >= 0; i--) {
         const it = items[i];
         it.y += it.vy * dt;
 
-        // Check catch
-        const hitY = it.y >= catcherY - 14 && it.y <= catcherY + 12;
+        const hitY = it.y >= catcherY - 15 && it.y <= catcherY + 13;
         const hitX = Math.abs(it.x - catcherX) <= catcherW * 0.54;
         if (hitY && hitX) {
           items.splice(i, 1);
@@ -169,7 +304,8 @@ export function CatchHeartsGame({
             scoreRef.current = Math.max(0, scoreRef.current - 1);
             setScore(scoreRef.current);
             setStatusHint('Ups kena awan overthinking (-1)! Fokus tangkap cintanya ya!');
-            playSoftChime(240, muted);
+            pops.push({ x: it.x, y: catcherY - 18, text: '-1', color: '#fde047', life: 1 });
+            playSoftChime(240);
           } else {
             const gain = it.kind === 'gold' ? 2 : 1;
             scoreRef.current = scoreRef.current + gain;
@@ -179,7 +315,14 @@ export function CatchHeartsGame({
                 ? 'Dapat Bintang Peluk (+2 Poin Cinta)!'
                 : 'Hati tertangkap (+1 Poin Cinta)!'
             );
-            playSoftChime(it.kind === 'gold' ? 784 : 659, muted);
+            pops.push({
+              x: it.x,
+              y: catcherY - 18,
+              text: `+${gain}`,
+              color: it.kind === 'gold' ? '#ffe46b' : '#ffb3d3',
+              life: 1,
+            });
+            playSoftChime(it.kind === 'gold' ? 784 : 659);
             if (!wonRef.current && scoreRef.current >= TARGET_SCORE) {
               wonRef.current = true;
               setWon(true);
@@ -196,28 +339,62 @@ export function CatchHeartsGame({
           continue;
         }
 
+        const pulse = 1 + Math.sin(now * 0.006 + it.phase) * 0.08;
+        if (it.kind === 'heart') {
+          drawGlowingHeart(ctx, it.x, it.y, 13 * pulse);
+        } else if (it.kind === 'gold') {
+          drawGlowingStar(ctx, it.x, it.y, 14 * pulse);
+        } else {
+          drawBrightStormCloud(ctx, it.x, it.y, 13);
+        }
+      }
+
+      // Floating score feedback
+      for (let i = pops.length - 1; i >= 0; i--) {
+        const p = pops[i];
+        p.y -= 28 * dt;
+        p.life -= dt * 1.5;
+        if (p.life <= 0) {
+          pops.splice(i, 1);
+          continue;
+        }
         ctx.save();
-        ctx.font = '20px sans-serif';
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.font = 'bold 14px sans-serif';
         ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(it.kind === 'heart' ? '💗' : it.kind === 'gold' ? '✨' : '🌧️', it.x, it.y);
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.text, p.x, p.y);
         ctx.restore();
       }
 
-      // Draw catcher basket
+      // Draw luminous catcher basket
       ctx.save();
-      const grad = ctx.createLinearGradient(catcherX - 30, catcherY, catcherX + 30, catcherY);
-      grad.addColorStop(0, '#8ab4e8');
-      grad.addColorStop(1, '#f0abc4');
+      const basketGlow = ctx.createRadialGradient(catcherX, catcherY, 4, catcherX, catcherY, 44);
+      basketGlow.addColorStop(0, 'rgba(240, 171, 196, 0.32)');
+      basketGlow.addColorStop(1, 'rgba(240, 171, 196, 0)');
+      ctx.fillStyle = basketGlow;
+      ctx.beginPath();
+      ctx.arc(catcherX, catcherY, 44, 0, Math.PI * 2);
+      ctx.fill();
+
+      const grad = ctx.createLinearGradient(catcherX - 34, catcherY, catcherX + 34, catcherY);
+      grad.addColorStop(0, '#9ac6ff');
+      grad.addColorStop(1, '#ff9bc4');
       ctx.fillStyle = grad;
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.roundRect(catcherX - catcherW / 2, catcherY - 9, catcherW, 18, 9);
       ctx.fill();
-      ctx.font = '13px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#0d1426';
-      ctx.fillText('🤍', catcherX, catcherY + 1);
+      ctx.stroke();
+
+      // Tiny crisp white heart icon in catcher center
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(catcherX, catcherY + 4);
+      ctx.bezierCurveTo(catcherX - 7, catcherY - 1, catcherX - 5, catcherY - 6, catcherX, catcherY - 2);
+      ctx.bezierCurveTo(catcherX + 5, catcherY - 6, catcherX + 7, catcherY - 1, catcherX, catcherY + 4);
+      ctx.fill();
       ctx.restore();
 
       rafId = requestAnimationFrame(loop);
@@ -225,24 +402,20 @@ export function CatchHeartsGame({
 
     rafId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafId);
-  }, [muted, onComplete]);
+  }, [onComplete]);
 
   const handlePointer = (clientX: number) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const norm = Math.min(0.9, Math.max(0.1, (clientX - rect.left) / Math.max(1, rect.width)));
+    const norm = Math.min(0.89, Math.max(0.11, (clientX - rect.left) / Math.max(1, rect.width)));
     catcherXRef.current = norm;
   };
 
   return (
     <motion.div
-      layoutId="stage-card"
-      initial={{ opacity: 0, scale: 0.94, y: 18 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.96, y: -16 }}
-      transition={{ type: 'spring', stiffness: 230, damping: 25 }}
-      className="mx-auto w-full max-w-lg rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/84 p-5 sm:p-7 text-center shadow-[0_24px_64px_rgba(7,12,26,0.68)]"
+      {...STAGE_MOTION}
+      className="mx-auto w-full max-w-lg rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/86 p-4 sm:p-7 text-center shadow-[0_24px_64px_rgba(7,12,26,0.68)]"
     >
       <MorphingStickerOrb
         src="https://htmlku.com/0/panda/terlope2.gif"
@@ -260,14 +433,14 @@ export function CatchHeartsGame({
         Kumpulkan minimal <b>8 Poin Cinta</b> &amp; hindari awan overthinking!
       </p>
 
-      <div className="mt-4 flex items-center justify-between rounded-xl border border-white/10 bg-[#0d152a]/80 px-4 py-2 text-xs">
+      <div className="mt-3.5 flex items-center justify-between rounded-xl border border-white/10 bg-[#0d152a]/80 px-4 py-2 text-xs">
         <span className="text-[#c3b3db]">Skor Rindu:</span>
         <span className="font-mono-num text-sm font-bold text-[#f0abc4]">
           {score} / {TARGET_SCORE} {won ? '· Terkumpul!' : ''}
         </span>
       </div>
 
-      <div className="mt-3 overflow-hidden rounded-2xl border border-[#a8c8f0]/30 bg-[#0a1020]">
+      <div className="mt-3 overflow-hidden rounded-2xl border border-[#a8c8f0]/35 bg-[#162750] shadow-inner">
         <canvas
           ref={canvasRef}
           data-testid="catch-canvas"
@@ -275,16 +448,15 @@ export function CatchHeartsGame({
           onPointerMove={(e) => {
             if (e.buttons > 0 || e.pointerType === 'mouse') handlePointer(e.clientX);
           }}
-          className="mx-auto block h-[220px] w-full max-w-[340px] cursor-pointer touch-none"
+          className="mx-auto block h-[224px] w-full max-w-[340px] cursor-pointer touch-none"
         />
       </div>
 
-      {/* Accessible tap nudge controls for mobile & automated tests */}
       <div className="mt-3 flex items-center justify-center gap-3">
         <button
           type="button"
           onClick={() => {
-            catcherXRef.current = Math.max(0.1, catcherXRef.current - 0.16);
+            catcherXRef.current = Math.max(0.11, catcherXRef.current - 0.16);
           }}
           aria-label="Geser Keranjang ke Kiri"
           className="min-h-[42px] flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-[#d7e7fc] active:scale-95"
@@ -294,7 +466,7 @@ export function CatchHeartsGame({
         <button
           type="button"
           onClick={() => {
-            catcherXRef.current = Math.min(0.9, catcherXRef.current + 0.16);
+            catcherXRef.current = Math.min(0.89, catcherXRef.current + 0.16);
           }}
           aria-label="Geser Keranjang ke Kanan"
           className="min-h-[42px] flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-[#d7e7fc] active:scale-95"
@@ -327,9 +499,10 @@ export function CatchHeartsGame({
 
         {won ? (
           <motion.button
-            layoutId="primary-cta"
             type="button"
             onClick={onNext}
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#f0abc4]/60 bg-gradient-to-r from-[#34548a] to-[#a9557b] px-6 py-2.5 text-sm font-semibold text-white shadow-lg"
           >
             <span>Lanjut ke Game 2</span>
@@ -359,7 +532,6 @@ export function CatchHeartsGame({
    GAME 2: KONSTELASI TAKDIR (JAWA - SULAWESI STAR BRIDGE)
 ========================================================= */
 interface ConstellationBridgeGameProps {
-  muted: boolean;
   initialDone: boolean;
   onComplete: () => void;
   onNext: () => void;
@@ -367,7 +539,6 @@ interface ConstellationBridgeGameProps {
 }
 
 export function ConstellationBridgeGame({
-  muted,
   initialDone,
   onComplete,
   onNext,
@@ -388,15 +559,17 @@ export function ConstellationBridgeGame({
     const result = validateConstellationStep(nodeId, completedIds, CONSTELLATION_NODES.length);
     if (!result.accepted) {
       const nextNum = completedIds.length + 1;
-      setActiveMemory(`Sentuh bintang nomor #${nextNum} dulu ya sayangku biar garis takdirnya nyambung!`);
-      playSoftChime(280, muted);
+      setActiveMemory(
+        `Sentuh bintang nomor #${nextNum} dulu ya sayangku biar garis takdirnya nyambung!`
+      );
+      playSoftChime(280);
       return;
     }
 
     setCompletedIds(result.nextCompleted);
     const node = CONSTELLATION_NODES.find((n) => n.id === nodeId);
     if (node) setActiveMemory(`${node.label} (${node.dateNote}): ${node.memory}`);
-    playSoftChime(440 + nodeId * 75, muted);
+    playSoftChime(440 + nodeId * 75);
 
     if (result.finished) {
       onComplete();
@@ -405,12 +578,8 @@ export function ConstellationBridgeGame({
 
   return (
     <motion.div
-      layoutId="stage-card"
-      initial={{ opacity: 0, scale: 0.94, y: 18 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.96, y: -16 }}
-      transition={{ type: 'spring', stiffness: 230, damping: 25 }}
-      className="mx-auto w-full max-w-lg rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/84 p-5 sm:p-7 text-center shadow-[0_24px_64px_rgba(7,12,26,0.68)]"
+      {...STAGE_MOTION}
+      className="mx-auto w-full max-w-lg rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/86 p-4 sm:p-7 text-center shadow-[0_24px_64px_rgba(7,12,26,0.68)]"
     >
       <MorphingStickerOrb
         src="https://htmlku.com/0/panda/pusn.gif"
@@ -425,8 +594,7 @@ export function ConstellationBridgeGame({
         className="font-display mt-1 text-2xl sm:text-3xl font-bold text-[#f8f4fc]"
       />
 
-      <div className="relative mt-4 h-56 w-full overflow-hidden rounded-2xl border border-[#a8c8f0]/25 bg-gradient-to-b from-[#0b1329] to-[#17213e]">
-        {/* Animated SVG Constellation Lines */}
+      <div className="relative mt-4 h-56 w-full overflow-hidden rounded-2xl border border-[#a8c8f0]/25 bg-gradient-to-b from-[#0d1734] to-[#1b2952]">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
           {CONSTELLATION_NODES.slice(0, -1).map((node, idx) => {
             const nextNode = CONSTELLATION_NODES[idx + 1];
@@ -450,7 +618,6 @@ export function ConstellationBridgeGame({
           })}
         </svg>
 
-        {/* Star Nodes */}
         {CONSTELLATION_NODES.map((node) => {
           const isDone = completedIds.includes(node.id);
           const isNext = completedIds.length + 1 === node.id;
@@ -464,9 +631,9 @@ export function ConstellationBridgeGame({
               className="group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center focus-visible:outline-none"
             >
               <motion.span
-                animate={isNext ? { scale: [1, 1.18, 1] } : {}}
+                animate={isNext ? { scale: [1, 1.16, 1] } : {}}
                 transition={{ duration: 1.4, repeat: Infinity }}
-                className={`flex h-10 w-10 items-center justify-center rounded-full border text-xs font-bold shadow-md transition ${
+                className={`flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border text-xs font-bold shadow-md transition ${
                   isDone
                     ? 'border-[#f0abc4] bg-[#f0abc4] text-[#0d1426]'
                     : isNext
@@ -486,7 +653,7 @@ export function ConstellationBridgeGame({
 
       <motion.div
         key={activeMemory}
-        initial={{ opacity: 0, y: 6 }}
+        initial={{ opacity: 0, y: 4 }}
         animate={{ opacity: 1, y: 0 }}
         className="mt-3 rounded-2xl border border-white/10 bg-[#19274a]/65 px-4 py-3 text-xs sm:text-sm leading-relaxed text-[#f3eef9]"
       >
@@ -505,9 +672,10 @@ export function ConstellationBridgeGame({
 
         {finished && (
           <motion.button
-            layoutId="primary-cta"
             type="button"
             onClick={onNext}
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#f0abc4]/60 bg-gradient-to-r from-[#34548a] to-[#a9557b] px-6 py-2.5 text-sm font-semibold text-white shadow-lg"
           >
             <span>Lanjut ke Game 3</span>
@@ -523,7 +691,6 @@ export function ConstellationBridgeGame({
    GAME 3: KARTU RAHASIA HATI (3D FLIP TRUTH CARDS)
 ========================================================= */
 interface SecretCardsGameProps {
-  muted: boolean;
   initialRevealed: number;
   initialMood: string;
   onUpdate: (revealedCount: number, mood: string) => void;
@@ -532,7 +699,6 @@ interface SecretCardsGameProps {
 }
 
 export function SecretCardsGame({
-  muted,
   initialRevealed,
   initialMood,
   onUpdate,
@@ -547,7 +713,7 @@ export function SecretCardsGame({
   const allOpened = flippedIds.length >= SECRET_CARDS.length;
 
   const toggleCard = (id: number) => {
-    playSoftChime(520 + id * 55, muted);
+    playSoftChime(520 + id * 55);
     if (!flippedIds.includes(id)) {
       const next = [...flippedIds, id];
       setFlippedIds(next);
@@ -557,18 +723,14 @@ export function SecretCardsGame({
 
   const handleMood = (mood: string) => {
     setSelectedMood(mood);
-    playSoftChime(740, muted);
+    playSoftChime(740);
     onUpdate(flippedIds.length, mood);
   };
 
   return (
     <motion.div
-      layoutId="stage-card"
-      initial={{ opacity: 0, scale: 0.94, y: 18 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.96, y: -16 }}
-      transition={{ type: 'spring', stiffness: 230, damping: 25 }}
-      className="mx-auto w-full max-w-2xl rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/84 p-5 sm:p-7 text-center shadow-[0_24px_64px_rgba(7,12,26,0.68)]"
+      {...STAGE_MOTION}
+      className="mx-auto w-full max-w-2xl rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/86 p-4 sm:p-7 text-center shadow-[0_24px_64px_rgba(7,12,26,0.68)]"
     >
       <MorphingStickerOrb
         src="https://htmlku.com/0/panda/sinisini.gif"
@@ -576,7 +738,7 @@ export function SecretCardsGame({
         alt="Game 3 Kartu Rahasia Hati"
         size="sm"
       />
-      <p className="mt-3 text-xs font-medium text-[#8ab4e8]">
+      <p className="mt-2.5 text-xs font-medium text-[#8ab4e8]">
         Mini-Game 3 dari 5 · Kartu Kejujuran ({flippedIds.length}/4 Terbuka)
       </p>
       <KineticHeading
@@ -592,26 +754,26 @@ export function SecretCardsGame({
         {SECRET_CARDS.map((card) => {
           const isFlipped = flippedIds.includes(card.id);
           return (
-            <div key={card.id} className="perspective-1000 min-h-[146px]">
+            <div key={card.id} className="perspective-1000 min-h-[154px]">
               <button
                 type="button"
                 onClick={() => toggleCard(card.id)}
                 aria-label={`${card.frontTag}: ${isFlipped ? card.secretTruth : card.frontPrompt}`}
-                className={`preserve-3d relative h-full min-h-[146px] w-full text-left transition-transform duration-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0abc4] rounded-2xl ${
+                className={`preserve-3d relative h-full min-h-[154px] w-full text-left transition-transform duration-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0abc4] rounded-2xl ${
                   isFlipped ? 'rotate-y-180' : ''
                 }`}
               >
                 {/* Front Face */}
-                <div className="backface-hidden absolute inset-0 flex flex-col justify-between rounded-2xl border border-[#a8c8f0]/30 bg-gradient-to-br from-[#1d2e54] to-[#2e2042] p-4 shadow-md">
+                <div className="backface-hidden absolute inset-0 flex flex-col justify-between rounded-2xl border border-[#a8c8f0]/30 bg-gradient-to-br from-[#1d2e54] to-[#2e2042] p-3.5 sm:p-4 shadow-md">
                   <span className="text-[11px] font-semibold text-[#f0abc4]">{card.frontTag}</span>
-                  <p className="font-display text-lg font-semibold leading-snug text-[#f8f4fc]">
+                  <p className="font-display text-base sm:text-lg font-semibold leading-snug text-[#f8f4fc]">
                     {card.frontPrompt}
                   </p>
                   <span className="text-[11px] text-[#8ab4e8]">Tap untuk buka rahasia →</span>
                 </div>
 
                 {/* Back Face */}
-                <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col justify-between rounded-2xl border border-[#f0abc4]/55 bg-gradient-to-br from-[#2a1f3d] to-[#1a2b4d] p-4 shadow-lg">
+                <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col justify-between rounded-2xl border border-[#f0abc4]/55 bg-gradient-to-br from-[#2a1f3d] to-[#1a2b4d] p-3.5 sm:p-4 shadow-lg">
                   <p className="text-xs sm:text-[13px] leading-relaxed text-[#f8f4fc]">
                     {card.secretTruth}
                   </p>
@@ -660,9 +822,10 @@ export function SecretCardsGame({
 
         {allOpened && (
           <motion.button
-            layoutId="primary-cta"
             type="button"
             onClick={onNext}
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#f0abc4]/60 bg-gradient-to-r from-[#34548a] to-[#a9557b] px-6 py-2.5 text-sm font-semibold text-white shadow-lg"
           >
             <span>Lanjut ke Game 4</span>
@@ -678,7 +841,6 @@ export function SecretCardsGame({
    GAME 4: REAKTOR JANJI 15 BULAN (HOLD-TO-CHARGE + COUPON)
 ========================================================= */
 interface PromiseReactorGameProps {
-  muted: boolean;
   initialCoupon: string;
   onBoostCamera: (boost: number) => void;
   onSelectCoupon: (title: string) => void;
@@ -687,7 +849,6 @@ interface PromiseReactorGameProps {
 }
 
 export function PromiseReactorGame({
-  muted,
   initialCoupon,
   onBoostCamera,
   onSelectCoupon,
@@ -717,14 +878,14 @@ export function PromiseReactorGame({
   const startHold = () => {
     if (unlocked) return;
     setHolding(true);
-    playSoftChime(460, muted);
+    playSoftChime(460);
     if (intervalRef.current) clearInterval(intervalRef.current);
     intervalRef.current = setInterval(() => {
       setCharge((prev) => {
         const next = Math.min(100, prev + 8);
         if (next >= 100) {
           stopHold();
-          playSoftChime(880, muted);
+          playSoftChime(880);
         }
         return next;
       });
@@ -739,12 +900,8 @@ export function PromiseReactorGame({
 
   return (
     <motion.div
-      layoutId="stage-card"
-      initial={{ opacity: 0, scale: 0.94, y: 18 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.96, y: -16 }}
-      transition={{ type: 'spring', stiffness: 230, damping: 25 }}
-      className="mx-auto w-full max-w-lg rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/84 p-5 sm:p-7 text-center shadow-[0_24px_64px_rgba(7,12,26,0.68)]"
+      {...STAGE_MOTION}
+      className="mx-auto w-full max-w-lg rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/86 p-4 sm:p-7 text-center shadow-[0_24px_64px_rgba(7,12,26,0.68)]"
     >
       <MorphingStickerOrb
         src="https://htmlku.com/0/panda/ciumin.gif"
@@ -765,7 +922,8 @@ export function PromiseReactorGame({
             key="reactor-charge"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0, scale: 1.06 }}
+            exit={{ opacity: 0, scale: 1.04 }}
+            transition={{ duration: 0.25 }}
             className="mt-5 flex flex-col items-center"
           >
             <p className="mb-4 text-xs sm:text-sm text-[#d7e7fc]/85">
@@ -781,7 +939,7 @@ export function PromiseReactorGame({
                 if (charge < 100) {
                   const next = Math.min(100, charge + 25);
                   setCharge(next);
-                  playSoftChime(440 + next * 3, muted);
+                  playSoftChime(440 + next * 3);
                 }
               }}
               animate={{
@@ -808,8 +966,9 @@ export function PromiseReactorGame({
         ) : (
           <motion.div
             key="coupon-picker"
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3 }}
             className="mt-4 space-y-2.5 text-left"
           >
             <p className="text-center text-xs sm:text-sm font-medium text-[#f0abc4]">
@@ -824,9 +983,9 @@ export function PromiseReactorGame({
                   onClick={() => {
                     setSelected(c.title);
                     onSelectCoupon(c.title);
-                    playSoftChime(784, muted);
+                    playSoftChime(784);
                   }}
-                  className={`flex w-full items-start justify-between gap-3 rounded-2xl border p-3.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0abc4] ${
+                  className={`flex w-full items-start justify-between gap-3 rounded-2xl border p-3.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0abc4] ${
                     active
                       ? 'border-[#f0abc4] bg-[#f0abc4]/18 shadow-md'
                       : 'border-white/12 bg-[#19274a]/65 hover:border-[#8ab4e8]/50'
@@ -856,9 +1015,10 @@ export function PromiseReactorGame({
 
         {selected && (
           <motion.button
-            layoutId="primary-cta"
             type="button"
             onClick={onNext}
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#f0abc4]/60 bg-gradient-to-r from-[#34548a] to-[#a9557b] px-6 py-2.5 text-sm font-semibold text-white shadow-lg"
           >
             <span>Lanjut ke Game 5</span>
@@ -874,7 +1034,6 @@ export function PromiseReactorGame({
    GAME 5: RANGKAI SUMPAH MANIS (MAGNETIC VOW BUILDER)
 ========================================================= */
 interface SweetVowBuilderGameProps {
-  muted: boolean;
   initialVow: string;
   onSaveVow: (vow: string) => void;
   onNext: () => void;
@@ -882,7 +1041,6 @@ interface SweetVowBuilderGameProps {
 }
 
 export function SweetVowBuilderGame({
-  muted,
   initialVow,
   onSaveVow,
   onNext,
@@ -902,12 +1060,8 @@ export function SweetVowBuilderGame({
 
   return (
     <motion.div
-      layoutId="stage-card"
-      initial={{ opacity: 0, scale: 0.94, y: 18 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.96, y: -16 }}
-      transition={{ type: 'spring', stiffness: 230, damping: 25 }}
-      className="mx-auto w-full max-w-lg rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/84 p-5 sm:p-7 text-center shadow-[0_24px_64px_rgba(7,12,26,0.68)]"
+      {...STAGE_MOTION}
+      className="mx-auto w-full max-w-lg rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/86 p-4 sm:p-7 text-center shadow-[0_24px_64px_rgba(7,12,26,0.68)]"
     >
       <MorphingStickerOrb
         src="https://htmlku.com/0/panda/panah.gif"
@@ -925,7 +1079,6 @@ export function SweetVowBuilderGame({
         Sentuh kata-kata magnet di bawah untuk merangkai kalimat sumpah cintamu!
       </p>
 
-      {/* Drop Tray */}
       <div className="mt-4 min-h-[76px] rounded-2xl border border-[#f0abc4]/40 bg-[#0d152a]/85 p-3.5 text-left">
         {words.length === 0 ? (
           <p className="text-center text-xs text-[#c3b3db]/65">
@@ -936,9 +1089,9 @@ export function SweetVowBuilderGame({
             {words.map((w, idx) => (
               <motion.span
                 key={`${w}-${idx}`}
-                layout
-                initial={{ scale: 0.75, opacity: 0 }}
+                initial={{ scale: 0.85, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
+                transition={{ duration: 0.2 }}
                 className="rounded-xl border border-[#f0abc4]/45 bg-[#f0abc4]/18 px-3 py-1 text-sm font-semibold text-white"
               >
                 {w}
@@ -948,7 +1101,6 @@ export function SweetVowBuilderGame({
         )}
       </div>
 
-      {/* Word Controls */}
       <div className="mt-3 flex items-center justify-between gap-2 text-xs">
         <button
           type="button"
@@ -981,7 +1133,6 @@ export function SweetVowBuilderGame({
         </button>
       </div>
 
-      {/* Word Bank */}
       <div className="mt-4 flex flex-wrap justify-center gap-2">
         {VOW_WORD_BANK.map((word) => (
           <motion.button
@@ -989,7 +1140,7 @@ export function SweetVowBuilderGame({
             type="button"
             whileTap={{ scale: 0.92 }}
             onClick={() => {
-              playSoftChime(600, muted);
+              playSoftChime(600);
               updateWords(toggleWordInVow(words, word, 10));
             }}
             className="min-h-[40px] rounded-xl border border-[#a8c8f0]/30 bg-[#1b2b4e]/75 px-3.5 py-1.5 text-xs sm:text-sm font-medium text-[#f8f4fc] transition hover:border-[#f0abc4] hover:bg-[#2a3f6a]"
@@ -1015,12 +1166,13 @@ export function SweetVowBuilderGame({
 
         {ready && (
           <motion.button
-            layoutId="primary-cta"
             type="button"
             onClick={() => {
               onSaveVow(sentence);
               onNext();
             }}
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#f0abc4]/60 bg-gradient-to-r from-[#34548a] to-[#a9557b] px-6 py-2.5 text-sm font-semibold text-white shadow-lg"
           >
             <span>Baca Surat Cinta 15 Bulan</span>

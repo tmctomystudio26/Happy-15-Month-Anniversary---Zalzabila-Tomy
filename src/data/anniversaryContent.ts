@@ -27,7 +27,6 @@ export interface TextPromptQuestion {
   questionSuffix: string;
   placeholder: string;
   multiline?: boolean;
-  suggestions: string[];
 }
 
 export interface ConstellationNode {
@@ -161,12 +160,7 @@ export const TEXT_QUESTIONS: TextPromptQuestion[] = [
     questionPrefix: 'Satu kebiasaan kecil kita selama ',
     questionHighlight: '15 bulan ini',
     questionSuffix: ' yang paling sering bikin kamu senyum sendiri?',
-    placeholder: 'Tulis momen atau kebiasaan favoritmu ya sayang...',
-    suggestions: [
-      'Sleep call sampai ketiduran',
-      'Cara kamu manggil & manjain aku',
-      'Saling ngabarin hal random tiap hari',
-    ],
+    placeholder: 'Tulis momen favoritmu di sini...',
   },
   {
     id: 'q-date',
@@ -176,12 +170,7 @@ export const TEXT_QUESTIONS: TextPromptQuestion[] = [
     questionPrefix: 'Kalau sekarang aku tiba-tiba ada di depanmu tanpa jarak, ',
     questionHighlight: 'kencan pertama',
     questionSuffix: ' yang paling pengen kita lakuin?',
-    placeholder: 'Mau peluk dulu, makan bareng, atau keliling malam?',
-    suggestions: [
-      'Peluk erat 10 menit tanpa ngomong',
-      'Jalan malam cari jajanan berdua',
-      'Foto bareng sebanyak-banyaknya',
-    ],
+    placeholder: 'Ceritakan kencan impianmu...',
   },
   {
     id: 'q-wish',
@@ -191,12 +180,8 @@ export const TEXT_QUESTIONS: TextPromptQuestion[] = [
     questionPrefix: 'Titipkan satu ',
     questionHighlight: 'doa & harapan paling jujur',
     questionSuffix: ' untuk kita di bulan ke-15 menuju tahun baru 2027 nanti:',
-    placeholder: 'Tulis langsung dari hati kamu ya sayangku...',
+    placeholder: 'Tulis doa & harapanmu di sini...',
     multiline: true,
-    suggestions: [
-      'Semoga kita selalu sabar, setia, dan segera dipertemukan dalam keadaan halal.',
-      'Semoga rezeki Tomy lancar biar cepat nyusul ke Sulawesi.',
-    ],
   },
 ];
 
@@ -249,7 +234,7 @@ export const SECRET_CARDS: SecretCard[] = [
     frontTag: 'Kartu 01',
     frontPrompt: 'Hal yang paling sering Tomy lakukan diam-diam pas kangen?',
     secretTruth:
-      'Buka galeri foto & screenshot video call kamu berulang-ulang sambil senyum sendiri kayak orang kasmaran hari pertama.',
+      'Buka galeri foto & rekaman video call kamu berulang-ulang sambil senyum sendiri kayak orang kasmaran hari pertama.',
     moods: ['Aaa gemes banget 🥹', 'Meleleh beneran 🫠'],
   },
   {

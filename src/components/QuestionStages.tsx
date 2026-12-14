@@ -1,8 +1,15 @@
 import { motion } from 'motion/react';
-import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { SliderQuestion, TextPromptQuestion } from '../data/anniversaryContent';
 import { getRangeMoodLabel } from '../utils/anniversary';
 import { KineticHeading, MorphingStickerOrb } from './KineticTypography';
+
+const STAGE_MOTION = {
+  initial: { opacity: 0, scale: 0.97, y: 10, filter: 'blur(6px)' },
+  animate: { opacity: 1, scale: 1, y: 0, filter: 'blur(0px)' },
+  exit: { opacity: 0, scale: 1.015, y: -6, filter: 'blur(5px)' },
+  transition: { duration: 0.34, ease: [0.22, 1, 0.36, 1] as const },
+};
 
 interface SliderQuestionViewProps {
   question: SliderQuestion;
@@ -27,12 +34,8 @@ export function SliderQuestionView({
 
   return (
     <motion.div
-      layoutId="stage-card"
-      initial={{ opacity: 0, x: 42, scale: 0.96 }}
-      animate={{ opacity: 1, x: 0, scale: 1 }}
-      exit={{ opacity: 0, x: -42, scale: 0.96 }}
-      transition={{ type: 'spring', stiffness: 240, damping: 26 }}
-      className="mx-auto w-full max-w-lg rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/82 p-6 sm:p-8 text-center shadow-[0_24px_64px_rgba(7,12,26,0.65)]"
+      {...STAGE_MOTION}
+      className="mx-auto w-full max-w-lg rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/84 p-5 sm:p-8 text-center shadow-[0_24px_64px_rgba(7,12,26,0.65)]"
     >
       <MorphingStickerOrb
         src={question.stickerUrl}
@@ -50,7 +53,7 @@ export function SliderQuestionView({
         className="font-display mt-2 text-2xl sm:text-[28px] font-semibold leading-snug text-[#f8f4fc]"
       />
 
-      <div className="mt-6 rounded-2xl border border-white/10 bg-[#19274a]/65 p-5">
+      <div className="mt-6 rounded-2xl border border-white/10 bg-[#19274a]/65 p-4 sm:p-5">
         <div className="mb-3 flex items-baseline justify-between gap-3">
           <span className="text-xs text-[#c3b3db]">Geser sepuas hatimu</span>
           <motion.span
@@ -96,7 +99,6 @@ export function SliderQuestionView({
         </button>
 
         <motion.button
-          layoutId="primary-cta"
           type="button"
           onClick={onNext}
           whileHover={{ scale: 1.03 }}
@@ -134,12 +136,8 @@ export function TextQuestionView({
 }: TextQuestionViewProps) {
   return (
     <motion.div
-      layoutId="stage-card"
-      initial={{ opacity: 0, x: 42, scale: 0.96 }}
-      animate={{ opacity: 1, x: 0, scale: 1 }}
-      exit={{ opacity: 0, x: -42, scale: 0.96 }}
-      transition={{ type: 'spring', stiffness: 240, damping: 26 }}
-      className="mx-auto w-full max-w-lg rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/82 p-6 sm:p-8 text-center shadow-[0_24px_64px_rgba(7,12,26,0.65)]"
+      {...STAGE_MOTION}
+      className="mx-auto w-full max-w-lg rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/84 p-5 sm:p-8 text-center shadow-[0_24px_64px_rgba(7,12,26,0.65)]"
     >
       <MorphingStickerOrb
         src={question.stickerUrl}
@@ -165,7 +163,7 @@ export function TextQuestionView({
             onChange={(e) => onChange(e.target.value)}
             placeholder={question.placeholder}
             aria-label={`${question.questionPrefix}${question.questionHighlight}${question.questionSuffix}`}
-            className="w-full rounded-2xl border border-[#a8c8f0]/35 bg-[#0f172d]/80 px-4 py-3 text-sm sm:text-[15px] text-[#f8f4fc] placeholder-[#c3b3db]/55 transition focus:border-[#f0abc4] focus:outline-none focus:ring-2 focus:ring-[#f0abc4]/30"
+            className="w-full rounded-2xl border border-[#a8c8f0]/35 bg-[#0f172d]/85 px-4 py-3 text-sm sm:text-[15px] text-[#f8f4fc] placeholder-[#c3b3db]/60 transition focus:border-[#f0abc4] focus:outline-none focus:ring-2 focus:ring-[#f0abc4]/30"
           />
         ) : (
           <input
@@ -174,28 +172,12 @@ export function TextQuestionView({
             onChange={(e) => onChange(e.target.value)}
             placeholder={question.placeholder}
             aria-label={`${question.questionPrefix}${question.questionHighlight}${question.questionSuffix}`}
-            className="min-h-[46px] w-full rounded-2xl border border-[#a8c8f0]/35 bg-[#0f172d]/80 px-4 py-3 text-sm sm:text-[15px] text-[#f8f4fc] placeholder-[#c3b3db]/55 transition focus:border-[#f0abc4] focus:outline-none focus:ring-2 focus:ring-[#f0abc4]/30"
+            className="min-h-[48px] w-full rounded-2xl border border-[#a8c8f0]/35 bg-[#0f172d]/85 px-4 py-3 text-sm sm:text-[15px] text-[#f8f4fc] placeholder-[#c3b3db]/60 transition focus:border-[#f0abc4] focus:outline-none focus:ring-2 focus:ring-[#f0abc4]/30"
           />
         )}
-
-        <div className="mt-3">
-          <p className="mb-2 flex items-center gap-1.5 text-xs text-[#c3b3db]">
-            <Sparkles className="h-3.5 w-3.5 text-[#f0abc4]" />
-            <span>Atau pilih cepat dari inspirasi ini:</span>
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {question.suggestions.map((sug) => (
-              <button
-                key={sug}
-                type="button"
-                onClick={() => onChange(sug)}
-                className="min-h-[36px] rounded-xl border border-white/12 bg-white/5 px-3 py-1.5 text-left text-xs text-[#d7e7fc] transition hover:border-[#f0abc4]/50 hover:bg-[#f0abc4]/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0abc4]"
-              >
-                {sug}
-              </button>
-            ))}
-          </div>
-        </div>
+        <p className="mt-2 text-[11px] text-[#c3b3db]/80">
+          Tulis langsung dari isi hatimu sendiri ya sayang.
+        </p>
       </div>
 
       <div className="mt-6 flex items-center justify-between gap-3">
@@ -209,7 +191,6 @@ export function TextQuestionView({
         </button>
 
         <motion.button
-          layoutId="primary-cta"
           type="button"
           onClick={onNext}
           whileHover={{ scale: 1.03 }}

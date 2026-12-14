@@ -6,6 +6,8 @@ import {
   getStageCameraPose,
   validateConstellationStep,
   toggleWordInVow,
+  isScrolledToBottom,
+  canAdvanceReading,
   formatWhatsAppSummary,
   buildWhatsAppUrl,
   ANNIVERSARY_MONTH,
@@ -97,3 +99,22 @@ test('formatWhatsAppSummary includes 15 Months header and all 5 new game respons
   const url = buildWhatsAppUrl(summary);
   assert.ok(url.startsWith('https://api.whatsapp.com/send?phone=6285122936027&text='));
 });
+
+test('isScrolledToBottom detects both non-overflowing containers and scrolled-to-end containers', () => {
+  // Content fits inside viewport without scrollbar
+  assert.equal(isScrolledToBottom(0, 400, 410, 24), true);
+  // Tall content not yet scrolled to bottom
+  assert.equal(isScrolledToBottom(0, 400, 900, 24), false);
+  assert.equal(isScrolledToBottom(400, 400, 900, 24), false);
+  // Tall content scrolled within threshold of bottom
+  assert.equal(isScrolledToBottom(480, 400, 900, 24), true);
+  assert.equal(isScrolledToBottom(500, 400, 900, 24), true);
+});
+
+test('canAdvanceReading requires both typing completion and bottom scroll', () => {
+  assert.equal(canAdvanceReading(false, false), false);
+  assert.equal(canAdvanceReading(true, false), false);
+  assert.equal(canAdvanceReading(false, true), false);
+  assert.equal(canAdvanceReading(true, true), true);
+});
+

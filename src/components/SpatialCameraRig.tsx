@@ -32,6 +32,7 @@ export function SpatialCameraRig({
 
   useEffect(() => {
     const handleMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
       const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
       const ny = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
       pointerX.set(nx);
