@@ -1,0 +1,1033 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Heart,
+  RotateCcw,
+  Sparkles,
+  Star,
+  Undo2,
+} from 'lucide-react';
+import {
+  CONSTELLATION_NODES,
+  LOVE_COUPONS,
+  SECRET_CARDS,
+  VOW_WORD_BANK,
+} from '../data/anniversaryContent';
+import { toggleWordInVow, validateConstellationStep } from '../utils/anniversary';
+import { KineticHeading, MorphingStickerOrb } from './KineticTypography';
+
+function playSoftChime(freq = 587.33, muted = false) {
+  if (muted || typeof window === 'undefined') return;
+  try {
+    const AudioCtx =
+      window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    gain.gain.setValueAtTime(0.05, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.19);
+    setTimeout(() => ctx.close().catch(() => {}), 260);
+  } catch {
+    // Ignore audio context errors on restricted browsers
+  }
+}
+
+/* =========================================================
+   GAME 1: TANGKAP RINDU & HATI (ARCADE CATCHER)
+========================================================= */
+interface CatchHeartsGameProps {
+  muted: boolean;
+  initialScore: number;
+  onComplete: (score: number) => void;
+  onNext: () => void;
+  onBack: () => void;
+}
+
+interface FallingItem {
+  x: number;
+  y: number;
+  vy: number;
+  kind: 'heart' | 'gold' | 'cloud';
+  radius: number;
+}
+
+export function CatchHeartsGame({
+  muted,
+  initialScore,
+  onComplete,
+  onNext,
+  onBack,
+}: CatchHeartsGameProps) {
+  const TARGET_SCORE = 8;
+  const [score, setScore] = useState(initialScore);
+  const [won, setWon] = useState(initialScore >= TARGET_SCORE);
+  const [statusHint, setStatusHint] = useState(
+    'Gerakkan keranjang hati pakai sentuhan, mouse, atau tombol panah!'
+  );
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const catcherXRef = useRef(0.5); // normalized 0..1
+  const scoreRef = useRef(initialScore);
+  const keysRef = useRef<{ left: boolean; right: boolean }>({ left: false, right: false });
+  const wonRef = useRef(initialScore >= TARGET_SCORE);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a') keysRef.current.left = true;
+      if (e.key === 'ArrowRight' || e.key === 'd') keysRef.current.right = true;
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a') keysRef.current.left = false;
+      if (e.key === 'ArrowRight' || e.key === 'd') keysRef.current.right = false;
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const width = 340;
+    const height = 220;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const items: FallingItem[] = [];
+    let spawnTimer = 0;
+    let lastTime = performance.now();
+    let rafId = 0;
+
+    const spawn = () => {
+      const roll = Math.random();
+      const kind: FallingItem['kind'] = roll < 0.18 ? 'cloud' : roll < 0.35 ? 'gold' : 'heart';
+      items.push({
+        x: 24 + Math.random() * (width - 48),
+        y: -16,
+        vy: 78 + Math.random() * 48,
+        kind,
+        radius: 13,
+      });
+    };
+    spawn();
+
+    const loop = (now: number) => {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (keysRef.current.left) {
+        catcherXRef.current = Math.max(0.1, catcherXRef.current - dt * 0.95);
+      }
+      if (keysRef.current.right) {
+        catcherXRef.current = Math.min(0.9, catcherXRef.current + dt * 0.95);
+      }
+
+      spawnTimer += dt;
+      if (spawnTimer > 0.72) {
+        spawnTimer = 0;
+        spawn();
+      }
+
+      ctx.clearRect(0, 0, width, height);
+
+      // Subtle starlight backdrop lines
+      ctx.fillStyle = 'rgba(13, 20, 38, 0.35)';
+      ctx.fillRect(0, 0, width, height);
+
+      const catcherX = catcherXRef.current * width;
+      const catcherY = height - 24;
+      const catcherW = 64;
+
+      // Update & draw falling items
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        it.y += it.vy * dt;
+
+        // Check catch
+        const hitY = it.y >= catcherY - 14 && it.y <= catcherY + 12;
+        const hitX = Math.abs(it.x - catcherX) <= catcherW * 0.54;
+        if (hitY && hitX) {
+          items.splice(i, 1);
+          if (it.kind === 'cloud') {
+            scoreRef.current = Math.max(0, scoreRef.current - 1);
+            setScore(scoreRef.current);
+            setStatusHint('Ups kena awan overthinking (-1)! Fokus tangkap cintanya ya!');
+            playSoftChime(240, muted);
+          } else {
+            const gain = it.kind === 'gold' ? 2 : 1;
+            scoreRef.current = scoreRef.current + gain;
+            setScore(scoreRef.current);
+            setStatusHint(
+              it.kind === 'gold'
+                ? 'Dapat Bintang Peluk (+2 Poin Cinta)!'
+                : 'Hati tertangkap (+1 Poin Cinta)!'
+            );
+            playSoftChime(it.kind === 'gold' ? 784 : 659, muted);
+            if (!wonRef.current && scoreRef.current >= TARGET_SCORE) {
+              wonRef.current = true;
+              setWon(true);
+              onComplete(scoreRef.current);
+            } else if (wonRef.current) {
+              onComplete(scoreRef.current);
+            }
+          }
+          continue;
+        }
+
+        if (it.y > height + 24) {
+          items.splice(i, 1);
+          continue;
+        }
+
+        ctx.save();
+        ctx.font = '20px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(it.kind === 'heart' ? '💗' : it.kind === 'gold' ? '✨' : '🌧️', it.x, it.y);
+        ctx.restore();
+      }
+
+      // Draw catcher basket
+      ctx.save();
+      const grad = ctx.createLinearGradient(catcherX - 30, catcherY, catcherX + 30, catcherY);
+      grad.addColorStop(0, '#8ab4e8');
+      grad.addColorStop(1, '#f0abc4');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(catcherX - catcherW / 2, catcherY - 9, catcherW, 18, 9);
+      ctx.fill();
+      ctx.font = '13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#0d1426';
+      ctx.fillText('🤍', catcherX, catcherY + 1);
+      ctx.restore();
+
+      rafId = requestAnimationFrame(loop);
+    };
+
+    rafId = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(rafId);
+  }, [muted, onComplete]);
+
+  const handlePointer = (clientX: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const norm = Math.min(0.9, Math.max(0.1, (clientX - rect.left) / Math.max(1, rect.width)));
+    catcherXRef.current = norm;
+  };
+
+  return (
+    <motion.div
+      layoutId="stage-card"
+      initial={{ opacity: 0, scale: 0.94, y: 18 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.96, y: -16 }}
+      transition={{ type: 'spring', stiffness: 230, damping: 25 }}
+      className="mx-auto w-full max-w-lg rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/84 p-5 sm:p-7 text-center shadow-[0_24px_64px_rgba(7,12,26,0.68)]"
+    >
+      <MorphingStickerOrb
+        src="https://htmlku.com/0/panda/terlope2.gif"
+        fallbackEmoji="💗"
+        alt="Game 1 Tangkap Rindu"
+        size="sm"
+      />
+      <p className="mt-3 text-xs font-medium text-[#8ab4e8]">Mini-Game 1 dari 5 · Arcade Romantis</p>
+      <KineticHeading
+        text="Tangkap Rindu & Hati Tomy"
+        highlightWords={['Rindu', 'Hati']}
+        className="font-display mt-1 text-2xl sm:text-3xl font-bold text-[#f8f4fc]"
+      />
+      <p className="mt-1 text-xs sm:text-sm text-[#d7e7fc]/85">
+        Kumpulkan minimal <b>8 Poin Cinta</b> &amp; hindari awan overthinking!
+      </p>
+
+      <div className="mt-4 flex items-center justify-between rounded-xl border border-white/10 bg-[#0d152a]/80 px-4 py-2 text-xs">
+        <span className="text-[#c3b3db]">Skor Rindu:</span>
+        <span className="font-mono-num text-sm font-bold text-[#f0abc4]">
+          {score} / {TARGET_SCORE} {won ? '· Terkumpul!' : ''}
+        </span>
+      </div>
+
+      <div className="mt-3 overflow-hidden rounded-2xl border border-[#a8c8f0]/30 bg-[#0a1020]">
+        <canvas
+          ref={canvasRef}
+          data-testid="catch-canvas"
+          onPointerDown={(e) => handlePointer(e.clientX)}
+          onPointerMove={(e) => {
+            if (e.buttons > 0 || e.pointerType === 'mouse') handlePointer(e.clientX);
+          }}
+          className="mx-auto block h-[220px] w-full max-w-[340px] cursor-pointer touch-none"
+        />
+      </div>
+
+      {/* Accessible tap nudge controls for mobile & automated tests */}
+      <div className="mt-3 flex items-center justify-center gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            catcherXRef.current = Math.max(0.1, catcherXRef.current - 0.16);
+          }}
+          aria-label="Geser Keranjang ke Kiri"
+          className="min-h-[42px] flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-[#d7e7fc] active:scale-95"
+        >
+          ← Geser Kiri
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            catcherXRef.current = Math.min(0.9, catcherXRef.current + 0.16);
+          }}
+          aria-label="Geser Keranjang ke Kanan"
+          className="min-h-[42px] flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-[#d7e7fc] active:scale-95"
+        >
+          Geser Kanan →
+        </button>
+      </div>
+
+      <p className="mt-2.5 min-h-[20px] text-xs text-[#f0abc4]">{statusHint}</p>
+
+      {won && (
+        <motion.div
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mt-2 rounded-xl border border-[#7ce6b0]/40 bg-[#1a4033]/50 px-3 py-2 text-xs font-medium text-[#a3f5cb]"
+        >
+          Yeay! Kamu jago banget menangkap semua rindu dari Jawa Tengah ke Sulawesi!
+        </motion.div>
+      )}
+
+      <div className="mt-5 flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium text-[#d7e7fc] hover:bg-white/10"
+        >
+          <ChevronLeft className="h-4 w-4" />
+          <span>Kembali</span>
+        </button>
+
+        {won ? (
+          <motion.button
+            layoutId="primary-cta"
+            type="button"
+            onClick={onNext}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#f0abc4]/60 bg-gradient-to-r from-[#34548a] to-[#a9557b] px-6 py-2.5 text-sm font-semibold text-white shadow-lg"
+          >
+            <span>Lanjut ke Game 2</span>
+            <ChevronRight className="h-4 w-4" />
+          </motion.button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              scoreRef.current = TARGET_SCORE;
+              wonRef.current = true;
+              setScore(TARGET_SCORE);
+              setWon(true);
+              onComplete(TARGET_SCORE);
+            }}
+            className="min-h-[42px] rounded-full border border-white/15 px-4 py-2 text-xs text-[#c3b3db] hover:bg-white/10"
+          >
+            Klaim Peluk &amp; Lanjut
+          </button>
+        )}
+      </div>
+    </motion.div>
+  );
+}
+
+/* =========================================================
+   GAME 2: KONSTELASI TAKDIR (JAWA - SULAWESI STAR BRIDGE)
+========================================================= */
+interface ConstellationBridgeGameProps {
+  muted: boolean;
+  initialDone: boolean;
+  onComplete: () => void;
+  onNext: () => void;
+  onBack: () => void;
+}
+
+export function ConstellationBridgeGame({
+  muted,
+  initialDone,
+  onComplete,
+  onNext,
+  onBack,
+}: ConstellationBridgeGameProps) {
+  const [completedIds, setCompletedIds] = useState<number[]>(
+    initialDone ? CONSTELLATION_NODES.map((n) => n.id) : []
+  );
+  const [activeMemory, setActiveMemory] = useState<string>(
+    initialDone
+      ? CONSTELLATION_NODES[4].memory
+      : 'Sentuh bintang #1 (Jawa Tengah) lalu sambungkan berurutan sampai bintang #5 (Sulawesi Selatan)!'
+  );
+
+  const finished = completedIds.length >= CONSTELLATION_NODES.length;
+
+  const handleStarClick = (nodeId: number) => {
+    const result = validateConstellationStep(nodeId, completedIds, CONSTELLATION_NODES.length);
+    if (!result.accepted) {
+      const nextNum = completedIds.length + 1;
+      setActiveMemory(`Sentuh bintang nomor #${nextNum} dulu ya sayangku biar garis takdirnya nyambung!`);
+      playSoftChime(280, muted);
+      return;
+    }
+
+    setCompletedIds(result.nextCompleted);
+    const node = CONSTELLATION_NODES.find((n) => n.id === nodeId);
+    if (node) setActiveMemory(`${node.label} (${node.dateNote}): ${node.memory}`);
+    playSoftChime(440 + nodeId * 75, muted);
+
+    if (result.finished) {
+      onComplete();
+    }
+  };
+
+  return (
+    <motion.div
+      layoutId="stage-card"
+      initial={{ opacity: 0, scale: 0.94, y: 18 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.96, y: -16 }}
+      transition={{ type: 'spring', stiffness: 230, damping: 25 }}
+      className="mx-auto w-full max-w-lg rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/84 p-5 sm:p-7 text-center shadow-[0_24px_64px_rgba(7,12,26,0.68)]"
+    >
+      <MorphingStickerOrb
+        src="https://htmlku.com/0/panda/pusn.gif"
+        fallbackEmoji="✨"
+        alt="Game 2 Konstelasi Takdir"
+        size="sm"
+      />
+      <p className="mt-3 text-xs font-medium text-[#8ab4e8]">Mini-Game 2 dari 5 · Peta Bintang Kita</p>
+      <KineticHeading
+        text="Konstelasi Takdir Jawa–Sulawesi"
+        highlightWords={['Takdir', 'Jawa–Sulawesi']}
+        className="font-display mt-1 text-2xl sm:text-3xl font-bold text-[#f8f4fc]"
+      />
+
+      <div className="relative mt-4 h-56 w-full overflow-hidden rounded-2xl border border-[#a8c8f0]/25 bg-gradient-to-b from-[#0b1329] to-[#17213e]">
+        {/* Animated SVG Constellation Lines */}
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+          {CONSTELLATION_NODES.slice(0, -1).map((node, idx) => {
+            const nextNode = CONSTELLATION_NODES[idx + 1];
+            const isLinked = completedIds.includes(nextNode.id);
+            if (!isLinked) return null;
+            return (
+              <motion.line
+                key={`line-${node.id}-${nextNode.id}`}
+                x1={node.x}
+                y1={node.y}
+                x2={nextNode.x}
+                y2={nextNode.y}
+                stroke="#f0abc4"
+                strokeWidth="1.2"
+                strokeLinecap="round"
+                initial={{ pathLength: 0, opacity: 0 }}
+                animate={{ pathLength: 1, opacity: 0.9 }}
+                transition={{ duration: 0.6, ease: 'easeOut' }}
+              />
+            );
+          })}
+        </svg>
+
+        {/* Star Nodes */}
+        {CONSTELLATION_NODES.map((node) => {
+          const isDone = completedIds.includes(node.id);
+          const isNext = completedIds.length + 1 === node.id;
+          return (
+            <button
+              key={node.id}
+              type="button"
+              onClick={() => handleStarClick(node.id)}
+              aria-label={`Bintang ${node.id}: ${node.label}`}
+              style={{ left: `${node.x}%`, top: `${node.y}%` }}
+              className="group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center focus-visible:outline-none"
+            >
+              <motion.span
+                animate={isNext ? { scale: [1, 1.18, 1] } : {}}
+                transition={{ duration: 1.4, repeat: Infinity }}
+                className={`flex h-10 w-10 items-center justify-center rounded-full border text-xs font-bold shadow-md transition ${
+                  isDone
+                    ? 'border-[#f0abc4] bg-[#f0abc4] text-[#0d1426]'
+                    : isNext
+                    ? 'border-[#8ab4e8] bg-[#243860] text-white ring-4 ring-[#8ab4e8]/25'
+                    : 'border-white/25 bg-[#121d38]/90 text-[#c3b3db]'
+                }`}
+              >
+                {isDone ? <Star className="h-4 w-4 fill-current" /> : node.id}
+              </motion.span>
+              <span className="mt-1 whitespace-nowrap rounded-md bg-[#0b1329]/85 px-1.5 py-0.5 text-[10px] font-medium text-[#d7e7fc]">
+                {node.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <motion.div
+        key={activeMemory}
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="mt-3 rounded-2xl border border-white/10 bg-[#19274a]/65 px-4 py-3 text-xs sm:text-sm leading-relaxed text-[#f3eef9]"
+      >
+        {activeMemory}
+      </motion.div>
+
+      <div className="mt-5 flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium text-[#d7e7fc] hover:bg-white/10"
+        >
+          <ChevronLeft className="h-4 w-4" />
+          <span>Kembali</span>
+        </button>
+
+        {finished && (
+          <motion.button
+            layoutId="primary-cta"
+            type="button"
+            onClick={onNext}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#f0abc4]/60 bg-gradient-to-r from-[#34548a] to-[#a9557b] px-6 py-2.5 text-sm font-semibold text-white shadow-lg"
+          >
+            <span>Lanjut ke Game 3</span>
+            <ChevronRight className="h-4 w-4" />
+          </motion.button>
+        )}
+      </div>
+    </motion.div>
+  );
+}
+
+/* =========================================================
+   GAME 3: KARTU RAHASIA HATI (3D FLIP TRUTH CARDS)
+========================================================= */
+interface SecretCardsGameProps {
+  muted: boolean;
+  initialRevealed: number;
+  initialMood: string;
+  onUpdate: (revealedCount: number, mood: string) => void;
+  onNext: () => void;
+  onBack: () => void;
+}
+
+export function SecretCardsGame({
+  muted,
+  initialRevealed,
+  initialMood,
+  onUpdate,
+  onNext,
+  onBack,
+}: SecretCardsGameProps) {
+  const [flippedIds, setFlippedIds] = useState<number[]>(
+    initialRevealed >= 4 ? [1, 2, 3, 4] : []
+  );
+  const [selectedMood, setSelectedMood] = useState(initialMood);
+
+  const allOpened = flippedIds.length >= SECRET_CARDS.length;
+
+  const toggleCard = (id: number) => {
+    playSoftChime(520 + id * 55, muted);
+    if (!flippedIds.includes(id)) {
+      const next = [...flippedIds, id];
+      setFlippedIds(next);
+      onUpdate(next.length, selectedMood);
+    }
+  };
+
+  const handleMood = (mood: string) => {
+    setSelectedMood(mood);
+    playSoftChime(740, muted);
+    onUpdate(flippedIds.length, mood);
+  };
+
+  return (
+    <motion.div
+      layoutId="stage-card"
+      initial={{ opacity: 0, scale: 0.94, y: 18 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.96, y: -16 }}
+      transition={{ type: 'spring', stiffness: 230, damping: 25 }}
+      className="mx-auto w-full max-w-2xl rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/84 p-5 sm:p-7 text-center shadow-[0_24px_64px_rgba(7,12,26,0.68)]"
+    >
+      <MorphingStickerOrb
+        src="https://htmlku.com/0/panda/sinisini.gif"
+        fallbackEmoji="🃏"
+        alt="Game 3 Kartu Rahasia Hati"
+        size="sm"
+      />
+      <p className="mt-3 text-xs font-medium text-[#8ab4e8]">
+        Mini-Game 3 dari 5 · Kartu Kejujuran ({flippedIds.length}/4 Terbuka)
+      </p>
+      <KineticHeading
+        text="Kartu Rahasia Hati Bulan ke-15"
+        highlightWords={['Rahasia', 'Hati']}
+        className="font-display mt-1 text-2xl sm:text-3xl font-bold text-[#f8f4fc]"
+      />
+      <p className="mt-1 text-xs sm:text-sm text-[#d7e7fc]/85">
+        Sentuh keempat kartu di bawah untuk membuka pengakuan paling bucin dari Tomy!
+      </p>
+
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {SECRET_CARDS.map((card) => {
+          const isFlipped = flippedIds.includes(card.id);
+          return (
+            <div key={card.id} className="perspective-1000 min-h-[146px]">
+              <button
+                type="button"
+                onClick={() => toggleCard(card.id)}
+                aria-label={`${card.frontTag}: ${isFlipped ? card.secretTruth : card.frontPrompt}`}
+                className={`preserve-3d relative h-full min-h-[146px] w-full text-left transition-transform duration-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0abc4] rounded-2xl ${
+                  isFlipped ? 'rotate-y-180' : ''
+                }`}
+              >
+                {/* Front Face */}
+                <div className="backface-hidden absolute inset-0 flex flex-col justify-between rounded-2xl border border-[#a8c8f0]/30 bg-gradient-to-br from-[#1d2e54] to-[#2e2042] p-4 shadow-md">
+                  <span className="text-[11px] font-semibold text-[#f0abc4]">{card.frontTag}</span>
+                  <p className="font-display text-lg font-semibold leading-snug text-[#f8f4fc]">
+                    {card.frontPrompt}
+                  </p>
+                  <span className="text-[11px] text-[#8ab4e8]">Tap untuk buka rahasia →</span>
+                </div>
+
+                {/* Back Face */}
+                <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col justify-between rounded-2xl border border-[#f0abc4]/55 bg-gradient-to-br from-[#2a1f3d] to-[#1a2b4d] p-4 shadow-lg">
+                  <p className="text-xs sm:text-[13px] leading-relaxed text-[#f8f4fc]">
+                    {card.secretTruth}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {card.moods.map((m) => (
+                      <span
+                        key={m}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleMood(m);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.stopPropagation();
+                            handleMood(m);
+                          }
+                        }}
+                        className={`cursor-pointer rounded-lg border px-2 py-1 text-[11px] transition ${
+                          selectedMood === m
+                            ? 'border-[#f0abc4] bg-[#f0abc4]/25 text-white'
+                            : 'border-white/15 bg-white/5 text-[#d7e7fc]'
+                        }`}
+                      >
+                        {m}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="mt-5 flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium text-[#d7e7fc] hover:bg-white/10"
+        >
+          <ChevronLeft className="h-4 w-4" />
+          <span>Kembali</span>
+        </button>
+
+        {allOpened && (
+          <motion.button
+            layoutId="primary-cta"
+            type="button"
+            onClick={onNext}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#f0abc4]/60 bg-gradient-to-r from-[#34548a] to-[#a9557b] px-6 py-2.5 text-sm font-semibold text-white shadow-lg"
+          >
+            <span>Lanjut ke Game 4</span>
+            <ChevronRight className="h-4 w-4" />
+          </motion.button>
+        )}
+      </div>
+    </motion.div>
+  );
+}
+
+/* =========================================================
+   GAME 4: REAKTOR JANJI 15 BULAN (HOLD-TO-CHARGE + COUPON)
+========================================================= */
+interface PromiseReactorGameProps {
+  muted: boolean;
+  initialCoupon: string;
+  onBoostCamera: (boost: number) => void;
+  onSelectCoupon: (title: string) => void;
+  onNext: () => void;
+  onBack: () => void;
+}
+
+export function PromiseReactorGame({
+  muted,
+  initialCoupon,
+  onBoostCamera,
+  onSelectCoupon,
+  onNext,
+  onBack,
+}: PromiseReactorGameProps) {
+  const [charge, setCharge] = useState(initialCoupon ? 100 : 0);
+  const [holding, setHolding] = useState(false);
+  const [selected, setSelected] = useState(initialCoupon);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const unlocked = charge >= 100;
+
+  useEffect(() => {
+    onBoostCamera(unlocked ? 0 : charge / 100);
+    return () => onBoostCamera(0);
+  }, [charge, unlocked, onBoostCamera]);
+
+  const stopHold = useCallback(() => {
+    setHolding(false);
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+  }, []);
+
+  const startHold = () => {
+    if (unlocked) return;
+    setHolding(true);
+    playSoftChime(460, muted);
+    if (intervalRef.current) clearInterval(intervalRef.current);
+    intervalRef.current = setInterval(() => {
+      setCharge((prev) => {
+        const next = Math.min(100, prev + 8);
+        if (next >= 100) {
+          stopHold();
+          playSoftChime(880, muted);
+        }
+        return next;
+      });
+    }, 80);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, []);
+
+  return (
+    <motion.div
+      layoutId="stage-card"
+      initial={{ opacity: 0, scale: 0.94, y: 18 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.96, y: -16 }}
+      transition={{ type: 'spring', stiffness: 230, damping: 25 }}
+      className="mx-auto w-full max-w-lg rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/84 p-5 sm:p-7 text-center shadow-[0_24px_64px_rgba(7,12,26,0.68)]"
+    >
+      <MorphingStickerOrb
+        src="https://htmlku.com/0/panda/ciumin.gif"
+        fallbackEmoji="💝"
+        alt="Game 4 Reaktor Janji"
+        size="sm"
+      />
+      <p className="mt-3 text-xs font-medium text-[#8ab4e8]">Mini-Game 4 dari 5 · Isi Daya Cinta</p>
+      <KineticHeading
+        text="Reaktor Janji Bulan ke-15"
+        highlightWords={['Janji', 'ke-15']}
+        className="font-display mt-1 text-2xl sm:text-3xl font-bold text-[#f8f4fc]"
+      />
+
+      <AnimatePresence mode="wait">
+        {!unlocked ? (
+          <motion.div
+            key="reactor-charge"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, scale: 1.06 }}
+            className="mt-5 flex flex-col items-center"
+          >
+            <p className="mb-4 text-xs sm:text-sm text-[#d7e7fc]/85">
+              Tekan &amp; tahan tombol hati di bawah (atau tap berulang) sampai penuh 100% untuk membuka Kupon Cinta 15 Bulan!
+            </p>
+
+            <motion.button
+              type="button"
+              onPointerDown={startHold}
+              onPointerUp={stopHold}
+              onPointerLeave={stopHold}
+              onClick={() => {
+                if (charge < 100) {
+                  const next = Math.min(100, charge + 25);
+                  setCharge(next);
+                  playSoftChime(440 + next * 3, muted);
+                }
+              }}
+              animate={{
+                scale: holding ? 1.12 : 1,
+                boxShadow: holding
+                  ? '0 0 42px rgba(240,171,196,0.65)'
+                  : '0 0 20px rgba(138,180,232,0.35)',
+              }}
+              aria-label={`Isi Daya Reaktor Hati (${charge}%)`}
+              className="flex h-32 w-32 flex-col items-center justify-center rounded-full border-2 border-[#f0abc4] bg-gradient-to-br from-[#284274] to-[#874363] text-white select-none focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f0abc4]/50"
+            >
+              <Heart className="h-10 w-10 fill-current text-[#f0abc4]" />
+              <span className="font-mono-num mt-1 text-lg font-bold">{charge}%</span>
+            </motion.button>
+
+            <div className="mt-4 h-2.5 w-full max-w-xs overflow-hidden rounded-full bg-white/10">
+              <motion.div
+                className="h-full bg-gradient-to-r from-[#8ab4e8] to-[#f0abc4]"
+                animate={{ width: `${charge}%` }}
+                transition={{ duration: 0.12 }}
+              />
+            </div>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="coupon-picker"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mt-4 space-y-2.5 text-left"
+          >
+            <p className="text-center text-xs sm:text-sm font-medium text-[#f0abc4]">
+              Energi 100% Penuh! Pilih 1 Kupon Cinta prioritasmu:
+            </p>
+            {LOVE_COUPONS.map((c) => {
+              const active = selected === c.title;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => {
+                    setSelected(c.title);
+                    onSelectCoupon(c.title);
+                    playSoftChime(784, muted);
+                  }}
+                  className={`flex w-full items-start justify-between gap-3 rounded-2xl border p-3.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0abc4] ${
+                    active
+                      ? 'border-[#f0abc4] bg-[#f0abc4]/18 shadow-md'
+                      : 'border-white/12 bg-[#19274a]/65 hover:border-[#8ab4e8]/50'
+                  }`}
+                >
+                  <div>
+                    <div className="text-sm font-semibold text-[#f8f4fc]">{c.title}</div>
+                    <div className="mt-0.5 text-xs text-[#c3b3db]">{c.subtitle}</div>
+                  </div>
+                  {active && <Check className="mt-1 h-5 w-5 shrink-0 text-[#f0abc4]" />}
+                </button>
+              );
+            })}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div className="mt-6 flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium text-[#d7e7fc] hover:bg-white/10"
+        >
+          <ChevronLeft className="h-4 w-4" />
+          <span>Kembali</span>
+        </button>
+
+        {selected && (
+          <motion.button
+            layoutId="primary-cta"
+            type="button"
+            onClick={onNext}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#f0abc4]/60 bg-gradient-to-r from-[#34548a] to-[#a9557b] px-6 py-2.5 text-sm font-semibold text-white shadow-lg"
+          >
+            <span>Lanjut ke Game 5</span>
+            <ChevronRight className="h-4 w-4" />
+          </motion.button>
+        )}
+      </div>
+    </motion.div>
+  );
+}
+
+/* =========================================================
+   GAME 5: RANGKAI SUMPAH MANIS (MAGNETIC VOW BUILDER)
+========================================================= */
+interface SweetVowBuilderGameProps {
+  muted: boolean;
+  initialVow: string;
+  onSaveVow: (vow: string) => void;
+  onNext: () => void;
+  onBack: () => void;
+}
+
+export function SweetVowBuilderGame({
+  muted,
+  initialVow,
+  onSaveVow,
+  onNext,
+  onBack,
+}: SweetVowBuilderGameProps) {
+  const [words, setWords] = useState<string[]>(
+    initialVow ? initialVow.split(' ') : ['Aku', 'Memilih', 'Tomy']
+  );
+
+  const sentence = words.join(' ');
+  const ready = words.length >= 3;
+
+  const updateWords = (next: string[]) => {
+    setWords(next);
+    onSaveVow(next.join(' '));
+  };
+
+  return (
+    <motion.div
+      layoutId="stage-card"
+      initial={{ opacity: 0, scale: 0.94, y: 18 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.96, y: -16 }}
+      transition={{ type: 'spring', stiffness: 230, damping: 25 }}
+      className="mx-auto w-full max-w-lg rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/84 p-5 sm:p-7 text-center shadow-[0_24px_64px_rgba(7,12,26,0.68)]"
+    >
+      <MorphingStickerOrb
+        src="https://htmlku.com/0/panda/panah.gif"
+        fallbackEmoji="🫶"
+        alt="Game 5 Rangkai Sumpah Manis"
+        size="sm"
+      />
+      <p className="mt-3 text-xs font-medium text-[#8ab4e8]">Mini-Game 5 dari 5 · Sumpah 15 Bulan</p>
+      <KineticHeading
+        text="Rangkai Sumpah Manis Kamu"
+        highlightWords={['Sumpah', 'Manis']}
+        className="font-display mt-1 text-2xl sm:text-3xl font-bold text-[#f8f4fc]"
+      />
+      <p className="mt-1 text-xs sm:text-sm text-[#d7e7fc]/85">
+        Sentuh kata-kata magnet di bawah untuk merangkai kalimat sumpah cintamu!
+      </p>
+
+      {/* Drop Tray */}
+      <div className="mt-4 min-h-[76px] rounded-2xl border border-[#f0abc4]/40 bg-[#0d152a]/85 p-3.5 text-left">
+        {words.length === 0 ? (
+          <p className="text-center text-xs text-[#c3b3db]/65">
+            Sentuh minimal 3 kata di bawah untuk menyusun sumpahmu...
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {words.map((w, idx) => (
+              <motion.span
+                key={`${w}-${idx}`}
+                layout
+                initial={{ scale: 0.75, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                className="rounded-xl border border-[#f0abc4]/45 bg-[#f0abc4]/18 px-3 py-1 text-sm font-semibold text-white"
+              >
+                {w}
+              </motion.span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Word Controls */}
+      <div className="mt-3 flex items-center justify-between gap-2 text-xs">
+        <button
+          type="button"
+          onClick={() => updateWords(words.slice(0, -1))}
+          disabled={words.length === 0}
+          className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-[#d7e7fc] disabled:opacity-40"
+        >
+          <Undo2 className="h-3.5 w-3.5" />
+          <span>Hapus 1</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            updateWords(['Aku', 'Zalzabila', 'Memilih', 'Tomy', 'Sampai', 'Halal', 'Selamanya', '💗'])
+          }
+          className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[#8ab4e8]/35 bg-[#8ab4e8]/10 px-3 py-1.5 text-[#d7e7fc]"
+        >
+          <Sparkles className="h-3.5 w-3.5 text-[#f0abc4]" />
+          <span>Rangkai Manis</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => updateWords([])}
+          className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-[#d7e7fc]"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          <span>Reset</span>
+        </button>
+      </div>
+
+      {/* Word Bank */}
+      <div className="mt-4 flex flex-wrap justify-center gap-2">
+        {VOW_WORD_BANK.map((word) => (
+          <motion.button
+            key={word}
+            type="button"
+            whileTap={{ scale: 0.92 }}
+            onClick={() => {
+              playSoftChime(600, muted);
+              updateWords(toggleWordInVow(words, word, 10));
+            }}
+            className="min-h-[40px] rounded-xl border border-[#a8c8f0]/30 bg-[#1b2b4e]/75 px-3.5 py-1.5 text-xs sm:text-sm font-medium text-[#f8f4fc] transition hover:border-[#f0abc4] hover:bg-[#2a3f6a]"
+          >
+            + {word}
+          </motion.button>
+        ))}
+      </div>
+
+      <p className="mt-3 text-xs text-[#c3b3db]">
+        Sumpah tersimpan: “<span className="text-[#f0abc4]">{sentence || '...'}</span>”
+      </p>
+
+      <div className="mt-5 flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium text-[#d7e7fc] hover:bg-white/10"
+        >
+          <ChevronLeft className="h-4 w-4" />
+          <span>Kembali</span>
+        </button>
+
+        {ready && (
+          <motion.button
+            layoutId="primary-cta"
+            type="button"
+            onClick={() => {
+              onSaveVow(sentence);
+              onNext();
+            }}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#f0abc4]/60 bg-gradient-to-r from-[#34548a] to-[#a9557b] px-6 py-2.5 text-sm font-semibold text-white shadow-lg"
+          >
+            <span>Baca Surat Cinta 15 Bulan</span>
+            <ChevronRight className="h-4 w-4" />
+          </motion.button>
+        )}
+      </div>
+    </motion.div>
+  );
+}
