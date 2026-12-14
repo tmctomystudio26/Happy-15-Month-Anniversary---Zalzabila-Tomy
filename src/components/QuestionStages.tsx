@@ -35,7 +35,7 @@ export function SliderQuestionView({
   return (
     <motion.div
       {...STAGE_MOTION}
-      className="mx-auto w-full max-w-lg rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/84 p-5 sm:p-8 text-center shadow-[0_24px_64px_rgba(7,12,26,0.65)]"
+      className="mx-auto w-full max-w-lg rounded-3xl border border-white/85 bg-white/85 p-5 sm:p-8 text-center shadow-[0_20px_54px_rgba(31,74,132,0.22)] backdrop-blur-xl"
     >
       <MorphingStickerOrb
         src={question.stickerUrl}
@@ -43,24 +43,24 @@ export function SliderQuestionView({
         alt={`Stiker pertanyaan ${stepNumber}`}
       />
 
-      <p className="mt-4 text-xs font-medium text-[#8ab4e8]">
+      <p className="mt-4 text-xs font-semibold text-[#256bb8]">
         Pertanyaan Hati {stepNumber} dari {totalQuestions}
       </p>
 
       <KineticHeading
         text={`${question.questionPrefix}${question.questionHighlight}${question.questionSuffix}`}
         highlightWords={question.questionHighlight.split(' ')}
-        className="font-display mt-2 text-2xl sm:text-[28px] font-semibold leading-snug text-[#f8f4fc]"
+        className="font-display mt-2 text-2xl sm:text-[28px] font-bold leading-snug text-[#1d2b53]"
       />
 
-      <div className="mt-6 rounded-2xl border border-white/10 bg-[#19274a]/65 p-4 sm:p-5">
+      <div className="mt-6 rounded-2xl border border-[#7cc0f8]/40 bg-gradient-to-br from-[#eef6ff] to-[#fff1f8] p-4 sm:p-5">
         <div className="mb-3 flex items-baseline justify-between gap-3">
-          <span className="text-xs text-[#c3b3db]">Geser sepuas hatimu</span>
+          <span className="text-xs font-medium text-[#4f628f]">Geser sepuas hatimu</span>
           <motion.span
             key={value}
             initial={{ scale: 0.85, opacity: 0.6 }}
             animate={{ scale: 1, opacity: 1 }}
-            className="font-mono-num text-2xl font-bold text-[#f0abc4]"
+            className="font-mono-num text-2xl font-bold text-[#d93d87]"
           >
             {value}%
           </motion.span>
@@ -82,7 +82,7 @@ export function SliderQuestionView({
           key={mood}
           initial={{ opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mt-3 text-xs sm:text-sm font-medium text-[#d7e7fc]"
+          className="mt-3 text-xs sm:text-sm font-semibold text-[#1d2b53]"
         >
           “{mood}”
         </motion.p>
@@ -92,7 +92,7 @@ export function SliderQuestionView({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium text-[#d7e7fc] transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0abc4]"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#7cc0f8]/50 bg-white/80 px-4 py-2 text-sm font-medium text-[#1d2b53] transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e45196]"
         >
           <ChevronLeft className="h-4 w-4" />
           <span>Kembali</span>
@@ -103,7 +103,7 @@ export function SliderQuestionView({
           onClick={onNext}
           whileHover={{ scale: 1.03 }}
           whileTap={{ scale: 0.97 }}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#f0abc4]/60 bg-gradient-to-r from-[#34548a] to-[#a9557b] px-6 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0abc4]"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/60 bg-gradient-to-r from-[#2e7dd7] to-[#e45196] px-6 py-2.5 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(228,81,150,0.3)] transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e45196]"
         >
           <span>Lanjut</span>
           <ChevronRight className="h-4 w-4" />
@@ -137,7 +137,7 @@ export function TextQuestionView({
   return (
     <motion.div
       {...STAGE_MOTION}
-      className="mx-auto w-full max-w-lg rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/84 p-5 sm:p-8 text-center shadow-[0_24px_64px_rgba(7,12,26,0.65)]"
+      className="mx-auto w-full max-w-lg rounded-3xl border border-white/85 bg-white/85 p-5 sm:p-8 text-center shadow-[0_20px_54px_rgba(31,74,132,0.22)] backdrop-blur-xl"
     >
       <MorphingStickerOrb
         src={question.stickerUrl}
@@ -145,14 +145,14 @@ export function TextQuestionView({
         alt={`Stiker isian ${stepNumber}`}
       />
 
-      <p className="mt-4 text-xs font-medium text-[#8ab4e8]">
+      <p className="mt-4 text-xs font-semibold text-[#256bb8]">
         Catatan Hati {stepNumber} dari {totalQuestions}
       </p>
 
       <KineticHeading
         text={`${question.questionPrefix}${question.questionHighlight}${question.questionSuffix}`}
         highlightWords={question.questionHighlight.split(' ')}
-        className="font-display mt-2 text-2xl sm:text-[26px] font-semibold leading-snug text-[#f8f4fc]"
+        className="font-display mt-2 text-2xl sm:text-[26px] font-bold leading-snug text-[#1d2b53]"
       />
 
       <div className="mt-5 text-left">
@@ -163,7 +163,7 @@ export function TextQuestionView({
             onChange={(e) => onChange(e.target.value)}
             placeholder={question.placeholder}
             aria-label={`${question.questionPrefix}${question.questionHighlight}${question.questionSuffix}`}
-            className="w-full rounded-2xl border border-[#a8c8f0]/35 bg-[#0f172d]/85 px-4 py-3 text-sm sm:text-[15px] text-[#f8f4fc] placeholder-[#c3b3db]/60 transition focus:border-[#f0abc4] focus:outline-none focus:ring-2 focus:ring-[#f0abc4]/30"
+            className="w-full rounded-2xl border border-[#7cc0f8]/55 bg-white/95 px-4 py-3 text-sm sm:text-[15px] text-[#1d2b53] placeholder-[#687aa8] transition focus:border-[#e45196] focus:outline-none focus:ring-2 focus:ring-[#e45196]/25"
           />
         ) : (
           <input
@@ -172,10 +172,10 @@ export function TextQuestionView({
             onChange={(e) => onChange(e.target.value)}
             placeholder={question.placeholder}
             aria-label={`${question.questionPrefix}${question.questionHighlight}${question.questionSuffix}`}
-            className="min-h-[48px] w-full rounded-2xl border border-[#a8c8f0]/35 bg-[#0f172d]/85 px-4 py-3 text-sm sm:text-[15px] text-[#f8f4fc] placeholder-[#c3b3db]/60 transition focus:border-[#f0abc4] focus:outline-none focus:ring-2 focus:ring-[#f0abc4]/30"
+            className="min-h-[48px] w-full rounded-2xl border border-[#7cc0f8]/55 bg-white/95 px-4 py-3 text-sm sm:text-[15px] text-[#1d2b53] placeholder-[#687aa8] transition focus:border-[#e45196] focus:outline-none focus:ring-2 focus:ring-[#e45196]/25"
           />
         )}
-        <p className="mt-2 text-[11px] text-[#c3b3db]/80">
+        <p className="mt-2 text-[11px] font-medium text-[#4f628f]">
           Tulis langsung dari isi hatimu sendiri ya sayang.
         </p>
       </div>
@@ -184,7 +184,7 @@ export function TextQuestionView({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium text-[#d7e7fc] transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0abc4]"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#7cc0f8]/50 bg-white/80 px-4 py-2 text-sm font-medium text-[#1d2b53] transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e45196]"
         >
           <ChevronLeft className="h-4 w-4" />
           <span>Kembali</span>
@@ -195,7 +195,7 @@ export function TextQuestionView({
           onClick={onNext}
           whileHover={{ scale: 1.03 }}
           whileTap={{ scale: 0.97 }}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#f0abc4]/60 bg-gradient-to-r from-[#34548a] to-[#a9557b] px-6 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0abc4]"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/60 bg-gradient-to-r from-[#2e7dd7] to-[#e45196] px-6 py-2.5 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(228,81,150,0.3)] transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e45196]"
         >
           <span>{isLastQuestion ? 'Main 5 Game Romantis' : 'Lanjut'}</span>
           <ChevronRight className="h-4 w-4" />

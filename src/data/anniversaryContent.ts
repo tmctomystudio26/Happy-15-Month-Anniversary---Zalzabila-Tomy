@@ -54,9 +54,9 @@ export interface LoveCoupon {
 
 export const ASSETS = {
   musicUrl:
-    'https://raw.githubusercontent.com/tmctomystudio26/Foto/main/CUTTTTT%20-%20Takkan%20Terganti%20%20Kangen%20Band%20%20Coveri%20by%20PI7U_1_1.mp3',
+    'https://raw.githubusercontent.com/tmctomystudio26/Happy15MonthAnniversary---Zalzabila-Tomy/main/CUTTTMANIFESTKita_Lewati_Berdua_Overnight_Lirik_Lagu.mp3',
   bgImageUrl:
-    'https://raw.githubusercontent.com/tmctomystudio26/Source/refs/heads/main/background-picsay.jpg',
+    'https://raw.githubusercontent.com/tmctomystudio26/Happy15MonthAnniversary---Zalzabila-Tomy/refs/heads/main/1001501128-picsay.jpg',
 };
 
 export const NOVEL_CHAPTERS: NovelChapter[] = [
@@ -234,7 +234,7 @@ export const SECRET_CARDS: SecretCard[] = [
     frontTag: 'Kartu 01',
     frontPrompt: 'Hal yang paling sering Tomy lakukan diam-diam pas kangen?',
     secretTruth:
-      'Buka galeri foto & rekaman video call kamu berulang-ulang sambil senyum sendiri kayak orang kasmaran hari pertama.',
+      'Buka galeri foto kamu terus jadi pengen selalu telpon dan video call kamu sambil senyum sendiri kayak orang kasmaran hari pertama.',
     moods: ['Aaa gemes banget 🥹', 'Meleleh beneran 🫠'],
   },
   {

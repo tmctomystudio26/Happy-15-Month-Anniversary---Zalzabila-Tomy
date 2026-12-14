@@ -145,23 +145,23 @@ export default function App() {
             animate={{ opacity: 1, scale: 1, y: 0, filter: 'blur(0px)' }}
             exit={{ opacity: 0, scale: 1.015, y: -6, filter: 'blur(5px)' }}
             transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-            className="mx-auto w-full max-w-md rounded-3xl border border-[#a8c8f0]/25 bg-[#121d38]/84 p-6 sm:p-9 text-center shadow-[0_24px_64px_rgba(7,12,26,0.7)]"
+            className="mx-auto w-full max-w-md rounded-3xl border border-white/85 bg-white/84 p-6 sm:p-9 text-center shadow-[0_20px_54px_rgba(31,74,132,0.22)] backdrop-blur-xl"
           >
             <MorphingStickerOrb fallbackEmoji="💗" alt="Sentuh Love untuk Membuka" size="lg" />
 
-            <p className="mt-5 text-xs font-medium tracking-wide text-[#8ab4e8]">
+            <p className="mt-5 text-xs font-semibold tracking-wide text-[#256bb8]">
               15 September 2025 — 15 Desember 2026
             </p>
 
             <KineticHeading
               text="Haloo Zalzabila Sayangku"
               highlightWords={['Zalzabila', 'Sayangku']}
-              className="font-display mt-2 text-3xl sm:text-4xl font-bold text-[#f8f4fc]"
+              className="font-display mt-2 text-3xl sm:text-4xl font-bold text-[#1d2b53]"
             />
 
             <KineticParagraph
               text="Ada sebuah ruang kecil berisi kisah, permainan hati, dan surat cinta khusus untuk merayakan 15 bulan perjalanan kita."
-              className="mt-3 text-sm leading-relaxed text-[#d7e7fc]/85"
+              className="mt-3 text-sm leading-relaxed text-[#435582]"
             />
 
             <div className="mt-7 flex flex-col items-center gap-3">
@@ -176,11 +176,11 @@ export default function App() {
                 whileHover={{ scale: 1.06 }}
                 whileTap={{ scale: 0.94 }}
                 aria-label="Sentuh Love untuk Membuka Ucapan 15 Bulan"
-                className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-white/75 bg-gradient-to-br from-[#b8d4f5] to-[#f0abc4] text-[#15223d] shadow-[0_10px_34px_rgba(240,171,196,0.45)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f0abc4]"
+                className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-[#3b82d6] to-[#e45196] text-white shadow-[0_12px_32px_rgba(228,81,150,0.38)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f47db3]"
               >
                 <Heart className="h-9 w-9 fill-current" />
               </motion.button>
-              <span className="text-xs font-medium text-[#f0abc4]">Sentuh Love ya sayang!</span>
+              <span className="text-xs font-semibold text-[#d93d87]">Sentuh Love ya sayang!</span>
             </div>
           </motion.div>
         );
@@ -343,20 +343,20 @@ export default function App() {
         intensityBoost={cameraBoost}
       >
         {/* Minimal Compact Top Bar — no mute/stop button */}
-        <header className="relative z-20 shrink-0 border-b border-white/10 bg-[#0d1426]/45 px-4 py-2.5 backdrop-blur-md">
+        <header className="relative z-20 shrink-0 border-b border-white/60 bg-white/72 px-4 py-2.5 backdrop-blur-md shadow-[0_4px_20px_rgba(31,74,132,0.08)]">
           <div className="mx-auto flex max-w-3xl items-center justify-between gap-4">
-            <span className="font-display text-base sm:text-lg font-semibold tracking-wide text-[#f8f4fc] whitespace-nowrap">
+            <span className="font-display text-base sm:text-lg font-bold tracking-wide text-[#1d2b53] whitespace-nowrap">
               {ANNIVERSARY_MONTH} Bulan · Zalzabila &amp; Tomy
             </span>
 
-            <span className="font-mono-num text-xs text-[#c3b3db]">
+            <span className="font-mono-num text-xs font-semibold text-[#3f588a]">
               {String(stageIndex + 1).padStart(2, '0')} / {STAGE_ORDER.length}
             </span>
           </div>
 
-          <div className="mx-auto mt-2 h-[2px] max-w-3xl overflow-hidden rounded-full bg-white/10">
+          <div className="mx-auto mt-2 h-[3px] max-w-3xl overflow-hidden rounded-full bg-[#1d2b53]/12">
             <motion.div
-              className="h-full bg-gradient-to-r from-[#8ab4e8] to-[#f0abc4]"
+              className="h-full bg-gradient-to-r from-[#2e7dd7] to-[#e45196]"
               animate={{ width: `${progressPct}%` }}
               transition={{ type: 'spring', stiffness: 120, damping: 20 }}
             />

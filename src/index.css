@@ -17,8 +17,8 @@
     padding: 0;
     overflow: hidden;
     font-family: var(--font-body);
-    background-color: #0d1426;
-    color: #f5effa;
+    background-color: #8ec5f8;
+    color: #1d2b53;
     -webkit-tap-highlight-color: transparent;
   }
 }
@@ -36,7 +36,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Custom sleek range slider */
+/* Custom sleek range slider harmonized with sky-blue & sakura-rose palette */
 input[type="range"].love-range {
   -webkit-appearance: none;
   appearance: none;
@@ -45,10 +45,10 @@ input[type="range"].love-range {
   border-radius: 999px;
   background: linear-gradient(
     to right,
-    #8ab4e8 0%,
-    #f0abc4 var(--range-pct, 80%),
-    rgba(255, 255, 255, 0.14) var(--range-pct, 80%),
-    rgba(255, 255, 255, 0.14) 100%
+    #2e7dd7 0%,
+    #e45196 var(--range-pct, 80%),
+    rgba(29, 43, 83, 0.14) var(--range-pct, 80%),
+    rgba(29, 43, 83, 0.14) 100%
   );
   outline: none;
   cursor: pointer;
@@ -60,9 +60,9 @@ input[type="range"].love-range::-webkit-slider-thumb {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #d7e7fc, #f0abc4);
-  border: 2px solid #ffffff;
-  box-shadow: 0 4px 14px rgba(13, 20, 38, 0.55);
+  background: linear-gradient(135deg, #6ab3f7, #f47db3);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 4px 14px rgba(31, 74, 132, 0.35);
   cursor: pointer;
   transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -75,9 +75,9 @@ input[type="range"].love-range::-moz-range-thumb {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #d7e7fc, #f0abc4);
-  border: 2px solid #ffffff;
-  box-shadow: 0 4px 14px rgba(13, 20, 38, 0.55);
+  background: linear-gradient(135deg, #6ab3f7, #f47db3);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 4px 14px rgba(31, 74, 132, 0.35);
   cursor: pointer;
 }
 
@@ -87,17 +87,17 @@ input[type="range"].love-range::-moz-range-thumb {
 }
 
 .subtle-scroll::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(29, 43, 83, 0.06);
   border-radius: 999px;
 }
 
 .subtle-scroll::-webkit-scrollbar-thumb {
-  background: rgba(240, 171, 196, 0.35);
+  background: rgba(228, 81, 150, 0.42);
   border-radius: 999px;
 }
 
 .subtle-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(240, 171, 196, 0.6);
+  background: rgba(228, 81, 150, 0.68);
 }
 
 /* 3D Flip card helpers */

@@ -24,7 +24,7 @@ export function KineticHeading({
         return (
           <span key={`${word}-${index}`} className="inline-block overflow-hidden align-bottom mr-[0.26em]">
             <motion.span
-              className={`inline-block ${isHighlighted ? 'text-[#f0abc4] italic' : ''}`}
+              className={`inline-block ${isHighlighted ? 'text-[#d93d87] italic' : ''}`}
               initial={{ y: '110%', opacity: 0, filter: 'blur(5px)' }}
               animate={{ y: '0%', opacity: 1, filter: 'blur(0px)' }}
               transition={{
@@ -92,12 +92,12 @@ export function MorphingStickerOrb({
       initial={{ scale: 0.9, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}
       transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-      className={`relative mx-auto flex shrink-0 items-center justify-center rounded-full border border-[#f0abc4]/45 bg-[#1b2a4a]/80 p-1.5 shadow-[0_10px_30px_rgba(8,14,32,0.55)] ${dims}`}
+      className={`relative mx-auto flex shrink-0 items-center justify-center rounded-full border-2 border-[#f47db3]/55 bg-white/90 p-1.5 shadow-[0_10px_28px_rgba(46,125,215,0.22)] ${dims}`}
     >
       <motion.div
         animate={{ y: [0, -3, 0] }}
         transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
-        className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-[#243860]/60"
+        className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#eaf4ff] to-[#ffeaf4]"
       >
         {src && !failed ? (
           <img
